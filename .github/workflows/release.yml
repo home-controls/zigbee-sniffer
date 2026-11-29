@@ -159,7 +159,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          persist-credentials: false # the push below gets the token for itself only
+          persist-credentials: false # the push below uses the release deploy key
       - name: Images are public (Home Assistant pulls them without signing in)
         run: |
           for arch in amd64 aarch64; do
@@ -188,12 +188,18 @@ jobs:
         with:
           subject-path: dist/*.bin
       - name: Move main to the release (Home Assistant sees it now)
+        # main takes changes only through pull requests that pass CI; this push is the ruleset's one bypass, the
+        # release deploy key, a secret of the release environment, which only v* tags can use
         env:
-          GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/main"
+          key="$RUNNER_TEMP/release-key"
+          hosts="$RUNNER_TEMP/known_hosts"
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > "$key")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$hosts"
+          git -c core.sshCommand="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts -o StrictHostKeyChecking=yes" \
+            push "git@github.com:$GITHUB_REPOSITORY.git" "HEAD:refs/heads/main"
+          rm -f "$key"
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

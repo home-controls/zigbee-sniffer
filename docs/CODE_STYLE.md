@@ -131,6 +131,10 @@ The CI jobs here are `python`, `web`, `firmware`, `addon`, `image` and `repo`:
 - `repo` (`Repository: version, lint, workflows, privacy`): `tools/release_info.py`, Ruff, zizmor, the privacy check
   (patterns locally in `~/.config/zigbee-sniffer/private-patterns.txt`).
 
+main takes changes only through pull requests that pass CI (the `main` ruleset). The one exception is the release
+workflow: on a `v<version>` tag it moves main to the tag with the release deploy key, the ruleset's only bypass, kept
+as a secret of the `release` environment, which only `v*` tags can use.
+
 Run the checks locally:
 
 ```
