@@ -3,7 +3,7 @@
 // firmware (check an image, then update over Wi-Fi or USB), the channel, and Home Assistant.
 
 import { useRef, useState } from "preact/hooks";
-import { Card, Chip, KV, copyText } from "../kit/ui";
+import { Card, Chip, KV, Seg, copyText } from "../kit/ui";
 import { Icon } from "../kit/icons";
 import { confirmIt } from "../kit/dialog";
 import { toast } from "../kit/toast";
@@ -47,9 +47,8 @@ export function SnifferPage() {
           <p class="lede">The radio, the bridge, its Wi-Fi, firmware, and what goes to Home Assistant</p>
         </div>
         {sns.length > 1 && (
-          <div class="seg" role="group" aria-label="Sniffer">
-            {sns.map((x) => <button type="button" aria-pressed={x.id === d.id} onClick={() => choose(x.id)}><span class={`dot ${x.connected ? "ok" : "bad"}`} /> {x.name}</button>)}
-          </div>
+          <Seg label="Sniffer" value={d.id} onChange={choose}
+            options={sns.map((x) => ({ v: x.id, label: <><span class={`dot ${x.connected ? "ok" : "bad"}`} /> {x.name}</> }))} />
         )}
       </div>
       <PageError err={err} />
@@ -221,7 +220,7 @@ function Firmware({ d, refresh }: { d: any; refresh: () => void }) {
         <table class="data dense">
           <tbody>
             <tr><td>Radio ({b.radio_chip || (usbF ? "chip not reported yet" : "ESP32-C6")})</td><td class="mono">{b.radio || L.radio?.version || "—"}</td><td><FwBadge state={b.radio_firmware} /></td></tr>
-            {!usbF && <tr><td>Bridge (ESP32-S3)</td><td class="mono">{b.bridge || L.hello?.bridge || "—"}</td><td><FwBadge state={b.bridge_firmware} /> <span class="sub">{b.bridge_partition || ""}</span></td></tr>}
+            {!usbF && <tr><td>Bridge (ESP32-S3)</td><td class="mono">{b.bridge || L.hello?.bridge || "—"}</td><td><FwBadge state={b.bridge_firmware} /> <span class="t-small muted">{b.bridge_partition || ""}</span></td></tr>}
           </tbody>
         </table>
       </div>
@@ -251,7 +250,7 @@ function Firmware({ d, refresh }: { d: any; refresh: () => void }) {
                   {F.files.map((x: any) => (
                     <tr>
                       <td class="wrap"><div class="mono fname">{x.name}</div>
-                        <div class="sub">{x.error ? <span class="warn-text">{x.error}</span> : `${x.target || "not sniffer firmware"} ${x.version || ""}${x.chip ? ` for ${x.chip}` : ""}`} · {x.bundled ? "comes with this app" : f.ago(x.mtime)}</div></td>
+                        <div class="t-small muted">{x.error ? <span class="warn-text">{x.error}</span> : `${x.target || "not sniffer firmware"} ${x.version || ""}${x.chip ? ` for ${x.chip}` : ""}`} · {x.bundled ? "comes with this app" : f.ago(x.mtime)}</div></td>
                       <td class="num"><button type="button" class="btn small" onClick={() => inspect({ file: x.name })}>Check</button></td>
                     </tr>
                   ))}
@@ -335,7 +334,7 @@ function HomeAssistant({ d }: { d: any }) {
     <Card title="Home Assistant">
       <div class="sevline">{H.connected ? <><SevIcon sev="good" /> Publishing over MQTT</> : <><SevIcon sev={H.enabled ? "warn" : "info"} /> {H.error || "not connected"}</>}</div>
       <p class="muted small">A <b>Zigbee Sniffer</b> device with sensors (connected, Wi-Fi signal, problems, firmware…){H.device_sensors ? <>, and a <b>Zigbee health</b> sensor on each Zigbee2MQTT device</> : ""}. Leaves, rejoins, route errors and sniffer outages fire <span class="mono">zigbee_sniffer_event</span>. For example, a notification:</p>
-      <pre class="hex">{HA_EXAMPLE}</pre>
+      <pre class="hex t-code">{HA_EXAMPLE}</pre>
       <button type="button" class="btn small" onClick={copy}><Icon name="copy" size={14} /> {copied || "Copy"}</button>
     </Card>
   );

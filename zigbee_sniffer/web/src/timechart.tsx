@@ -169,9 +169,9 @@ export function TimeChart(c: {
           return <TipRow color={s.color} rect={s.kind === "col"} value={v === null || v === undefined ? "—" : (s.fmt || yFmt)(v)} label={s.name} />;
         })}
         {incs.filter((inc) => inc.start < t1 && (inc.end ?? c.x1) >= t0).map((inc) => <div class="tip-inc"><SevIcon sev={inc.sev} /> {inc.title}</div>)}
-        {here.slice(0, 6).map((m) => <div class={`tip-mark ${MARK_WARN.has(m.kind) ? "warn" : ""}`}>{clock(m.ts)} {m.text || m.kind}</div>)}
-        {here.length > 6 && <div class="tip-mark">+{here.length - 6} more</div>}
-        {c.pick !== false && <div class="tip-hint">{pinned ? "Tap again" : "Click"} to see these frames in Captures</div>}
+        {here.slice(0, 6).map((m) => <div class={`tip-mark t-small ${MARK_WARN.has(m.kind) ? "warn" : ""}`}>{clock(m.ts)} {m.text || m.kind}</div>)}
+        {here.length > 6 && <div class="tip-mark t-small">+{here.length - 6} more</div>}
+        {c.pick !== false && <div class="tip-hint t-tick">{pinned ? "Tap again" : "Click"} to see these frames in Captures</div>}
       </>
     );
   };
@@ -208,7 +208,7 @@ export function TimeChart(c: {
           ))}
           {shapes}
           {marks.map((m) => <line class={`mark ${MARK_WARN.has(m.kind) ? "warn" : ""}`} x1={TX(m.ts)} x2={TX(m.ts)} y1={M.t} y2={M.t + ph} />)}
-          {!any && <text class="nodata" x={M.l + pw / 2} y={M.t + ph / 2} text-anchor="middle">{c.emptyText || "No data in this time range yet"}</text>}
+          {!any && <text class="nodata t-small" x={M.l + pw / 2} y={M.t + ph / 2} text-anchor="middle">{c.emptyText || "No data in this time range yet"}</text>}
           {hover !== null && <line class="crosshair" x1={cx(hover)} x2={cx(hover)} y1={M.t} y2={M.t + ph} />}
           <rect class={`hit ${c.pick === false ? "nopick" : ""}`} x={M.l} y={M.t} width={pw} height={ph} fill="transparent"
             onPointerDown={(e) => { lastType.current = e.pointerType; }}

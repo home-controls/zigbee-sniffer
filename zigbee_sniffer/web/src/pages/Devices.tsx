@@ -3,7 +3,7 @@
 // Filters, search, sortable columns (remembered) and a CSV of the rows shown.
 
 import { useState } from "preact/hooks";
-import { Chip, Search } from "../kit/ui";
+import { Card, Chip, Search, Seg } from "../kit/ui";
 import { toast } from "../kit/toast";
 import { api, downloadText } from "../api";
 import { usePoll } from "../poll";
@@ -48,7 +48,7 @@ function colsFor(sns: any[]): Col[] {
 function SigChange({ x }: { x: any }) {
   const ch = f.num(x?.change);
   if (ch === null || Math.abs(ch) < 8) return null;
-  return <span class={`chg ${ch < 0 ? "down" : "up"}`} title={`${Math.abs(Math.round(ch))} dB ${ch < 0 ? "weaker" : "stronger"} than its normal at this sniffer`}> {ch < 0 ? "▼" : "▲"}{Math.abs(Math.round(ch))}</span>;
+  return <span class={`chg t-tick ${ch < 0 ? "down" : "up"}`} title={`${Math.abs(Math.round(ch))} dB ${ch < 0 ? "weaker" : "stronger"} than its normal at this sniffer`}> {ch < 0 ? "▼" : "▲"}{Math.abs(Math.round(ch))}</span>;
 }
 
 function SigCell({ d, sid, name }: { d: any; sid: string; name: string }) {
@@ -114,15 +114,12 @@ export function Devices({ filter }: { filter: string | null }) {
       <PageError err={err} />
       <div class="toolbar">
         <Search value={q} onInput={setQ} placeholder="Search name, address, model" />
-        <div class="seg" role="group" aria-label="Filter">
-          {Object.entries(FILTERS).map(([k, [label, fn]]) => (
-            <button type="button" aria-pressed={flt === k} onClick={() => pick(k)}>{label} <span class="n">{rows.filter(fn).length}</span></button>
-          ))}
-        </div>
+        <Seg label="Filter" value={flt} onChange={pick}
+          options={Object.entries(FILTERS).map(([k, [label, fn]]) => ({ v: k, label: <>{label} <span class="n t-tick">{rows.filter(fn).length}</span></> }))} />
         <span class="spacer" />
         <button type="button" class="btn small" title="The rows shown, as a spreadsheet file" onClick={exportCsv} disabled={!data}>Export CSV</button>
       </div>
-      <div class="card flush">
+      <Card class="flush">
         {!data ? (!err && <Loading />) : (
           <div class="table-wrap cap">
             <table class="data devtbl">
@@ -134,7 +131,7 @@ export function Devices({ filter }: { filter: string | null }) {
                     return (
                       <th class={c.right ? "num" : ""} aria-sort={c.sort ? (on ? (dir > 0 ? "ascending" : "descending") : "none") : undefined}
                         title={c.sid ? `how loud ${c.label} hears each device (dBm); bold: the sniffer that hears it best` : undefined}>
-                        {c.sort ? <button type="button" class="th-sort" onClick={() => sortBy(c.k)}>{label}{on && <span class="arrow" aria-hidden="true">{dir > 0 ? "▲" : "▼"}</span>}</button> : label}
+                        {c.sort ? <button type="button" class="th-sort" onClick={() => sortBy(c.k)}>{label}{on && <span class="arrow t-tick" aria-hidden="true">{dir > 0 ? "▲" : "▼"}</span>}</button> : label}
                       </th>
                     );
                   })}
@@ -155,12 +152,12 @@ export function Devices({ filter }: { filter: string | null }) {
                           {d.ota && d.ota.state === "updating" ? <> <span class="tag" title="downloading firmware">updating {Math.round((f.num(d.ota.progress) || 0) * 100)}%</span></>
                             : d.fw_update === "available" ? <> <span class="tag" title="Zigbee2MQTT has a newer firmware for it">update available</span></> : null}
                         </div>
-                        <div class="sub">{f.TYPE_WORD[d.type] || "unknown"}{d.model ? " · " + d.model : ""} · <span class="mono">{d.addr}</span></div>
+                        <div class="t-small muted">{f.TYPE_WORD[d.type] || "unknown"}{d.model ? " · " + d.model : ""} · <span class="mono">{d.addr}</span></div>
                       </td>
                       {perSniffer ? cols.filter((c) => c.sid).map((c) => <SigCell d={d} sid={c.sid!} name={c.label} />) : (
                         <td title={sigTitle}>
                           <Meter avg={f.num(d.rssi_avg)} min={f.num(d.rssi_min)} max={f.num(d.rssi_max)} />
-                          {several.value && d.rssi_sniffer_name && <div class="sub">at {d.rssi_sniffer_name}</div>}
+                          {several.value && d.rssi_sniffer_name && <div class="t-small muted">at {d.rssi_sniffer_name}</div>}
                         </td>
                       )}
                       <td class="num">{f.num(d.lqi_avg) === null ? <span class="muted">—</span> : f.n(+d.lqi_avg)}</td>
@@ -168,7 +165,7 @@ export function Devices({ filter }: { filter: string | null }) {
                         {hasRssi ? <Spark vals={pts.map((p) => (p ? p[1] : null))} minSpan={8} /> : <Spark vals={pts.map((p) => (p ? p[3] : null))} color="var(--muted)" min={0} />}
                       </td>
                       <td class="nowrap">
-                        {d.mesh ? <><CostChip c={d.mesh.best} />{d.mesh.worst !== d.mesh.best && <><span class="muted"> – </span><CostChip c={d.mesh.worst} /></>} <span class="sub">{f.n(f.num(d.mesh.n))}</span></> : <span class="muted">—</span>}
+                        {d.mesh ? <><CostChip c={d.mesh.best} />{d.mesh.worst !== d.mesh.best && <><span class="muted"> – </span><CostChip c={d.mesh.worst} /></>} <span class="t-small muted">{f.n(f.num(d.mesh.n))}</span></> : <span class="muted">—</span>}
                       </td>
                       <td class="via">{d.via ? <AddrLabel addr={d.via.addr} name={d.via.name} /> : d.heard_via ? <><span class="muted">via</span> <AddrLabel addr={d.heard_via.addr} name={d.heard_via.name} /></> : <span class="muted">—</span>}</td>
                       <td class="num">{f.n(d.msgs)}</td>
@@ -190,8 +187,8 @@ export function Devices({ filter }: { filter: string | null }) {
             </table>
           </div>
         )}
-      </div>
-      <p class="foot">Signal is how loud a <i>sniffer</i> hears a device, in dBm. It depends on where the sniffer sits and on its antenna, so compare a device with itself at the same sniffer, not one sniffer with another. With several sniffers there is a column per sniffer: bold is the one that hears the device best, ▼8 means 8 dB weaker than its normal there; LQI is the link quality its radio reports for those frames (0–255, higher is better). Mesh links are the routers' own Link Status costs, 1 (best) to 7 (worst). Resent: unicast frames sent again because no ACK came back. No ACK: frames sent to the device whose ACK the sniffer didn't hear. Empty values sort last.</p>
+      </Card>
+      <p class="foot t-small">Signal is how loud a <i>sniffer</i> hears a device, in dBm. It depends on where the sniffer sits and on its antenna, so compare a device with itself at the same sniffer, not one sniffer with another. With several sniffers there is a column per sniffer: bold is the one that hears the device best, ▼8 means 8 dB weaker than its normal there; LQI is the link quality its radio reports for those frames (0–255, higher is better). Mesh links are the routers' own Link Status costs, 1 (best) to 7 (worst). Resent: unicast frames sent again because no ACK came back. No ACK: frames sent to the device whose ACK the sniffer didn't hear. Empty values sort last.</p>
     </div>
   );
 }

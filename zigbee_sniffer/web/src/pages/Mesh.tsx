@@ -286,7 +286,7 @@ export function Mesh() {
         </label>
         <span class="muted small" role="status">{found}</span>
       </div>
-      <div class="card">
+      <Card>
         <div class="mesh-box" ref={ref} style={{ height: `${H}px` }}>
           {!data ? (!err && <Loading />) : body}
           {tip && <div class="chart-tip map-tip" style={{ top: `${tip.y + 12}px`, ...(tip.x > W / 2 ? { right: `${W - tip.x + 12}px` } : { left: `${tip.x + 12}px` }) }}>{tip.body}</div>}
@@ -301,7 +301,7 @@ export function Mesh() {
             {ed && <span><i class="key line kid-key" />End device's parent</span>}
           </span>
         </div>
-      </div>
+      </Card>
       {tables}
     </div>
   );

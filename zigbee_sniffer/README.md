@@ -72,7 +72,7 @@ for tshark, with separate concurrency limits for the background pass and for pag
 | `report.py` | Devices table, per-device findings and severity, mesh graph, routes, overview |
 | `hass.py` | MQTT discovery entities, per-device health sensors, `zigbee_sniffer_event`, Zigbee2MQTT reads for Ping |
 | `mapping.py` | Floors, plan images, positions, distances, the path-loss model fit |
-| `static/` | The page as built from `web/` (Preact on the Zigbee UI kit): `index.html`, one JS and one CSS file, the logo |
+| `static/` | The page as built from `web/` (Preact on the Home Controls UI kit): `index.html`, one JS and one CSS file, the Zigbee logo and the other apps' marks for the app menu |
 
 ## The sniffer protocol
 
@@ -473,10 +473,14 @@ error (info).
 
 ## The page
 
-`web/` is the page's source: Preact + `@preact/signals` on the shared **Zigbee UI** kit (the same
-shell, components and logo as Zigbee Studio and Zigbee Bridge), copied into `web/src/kit/` and checked
-at build (`node src/kit/check.mjs` fails on a hand-edited copy; change the kit, then
-`node <zigbee-ui>/tools/sync.mjs web/src/kit`). Vite builds it flat into `app/static/` (committed:
+`web/` is the page's source: Preact + `@preact/signals` on the shared **Home Controls UI** kit
+([home-controls/home-controls-ui](https://github.com/home-controls/home-controls-ui): the same shell,
+tokens, components and app menu as Zigbee Studio and Stick Bridge; the Zigbee logo), copied into
+`web/src/kit/` and checked at build (`node src/kit/check.mjs` fails on a hand-edited copy; change the
+kit, then, from this folder, `node <home-controls-ui>/tools/sync.mjs web/src/kit`). `src/sniffer.css`
+takes its spacing and radii from the kit's `--space-*` / `--radius-*` tokens and its type sizes from the
+`.t-*` classes; the CSS is imported in the kit's order (`tokens.css`, `fonts-ha.css`, `base.css`,
+`zigbee.css`, then `sniffer.css`). Vite builds it flat into `app/static/` (committed:
 the Supervisor doesn't run npm), with every URL relative because the page sits under Home Assistant's
 ingress path.
 

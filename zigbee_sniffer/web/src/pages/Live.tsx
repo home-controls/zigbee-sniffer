@@ -3,6 +3,8 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../kit/icons";
+import { Pill } from "../kit/shell";
+import { Card, Search } from "../kit/ui";
 import { api } from "../api";
 import { pref } from "../store";
 import * as f from "../fmt";
@@ -100,25 +102,22 @@ export function Live({ addr }: { addr: string }) {
           <option value="noack">All but ACKs</option><option value="">All frames</option><option value="data">Data</option><option value="nwkcmd">Mesh commands</option>
           <option value="mac">MAC commands</option><option value="ack">ACKs</option><option value="retry">Resent only</option>
         </select>
-        <label class="search">
-          <Icon name="search" size={16} />
-          <input type="search" value={q} placeholder="Filter: name, address, text" aria-label="Filter frames" onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        </label>
-        {addr && <span class="pill">Device <b>{addr}</b> <a href="#/live" title="Show every device" aria-label="Show every device"><Icon name="x" size={13} /></a></span>}
+        <Search value={q} onInput={setQ} placeholder="Filter: name, address, text" />
+        {addr && <Pill icon="filter" label={<>Device <b>{addr}</b> <a href="#/live" title="Show every device" aria-label="Show every device"><Icon name="x" size={13} /></a></>} />}
         {held && waiting > 0 && unseen > 0 && (
           <button type="button" class="btn small primary" title="New frames are held while the pointer is on the table or a frame is open" onClick={showNew}>
             {f.plural(unseen, "new frame")}
           </button>
         )}
       </div>
-      <div class="card flush">
+      <Card class="flush">
         <div class="table-wrap cap" ref={tbl}
           onPointerEnter={(e) => { if (e.pointerType !== "touch") setHover(true); }}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(false); }}>
           <FramesTable frames={visible.slice(0, 400)} sel={sel} onOpen={setSel} />
         </div>
-      </div>
-      <p class="foot">The table holds still while the pointer is on it or a frame is open; new frames wait behind the button above.</p>
+      </Card>
+      <p class="foot t-small">The table holds still while the pointer is on it or a frame is open; new frames wait behind the button above.</p>
     </div>
   );
 }

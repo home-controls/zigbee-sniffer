@@ -68,22 +68,22 @@ so add more where devices give you trouble.
 **Where's the full guide?** In [the add-on's documentation](zigbee_sniffer/DOCS.md), which Home
 Assistant also shows on the add-on's page.
 
-## The Zigbee family
+## The Home Controls family
 
-Zigbee Sniffer is one of three apps that share one look:
+Zigbee Sniffer is one of the Home Controls apps, which share one look. It works with:
 
 | | |
 | --- | --- |
 | [Zigbee Studio](https://github.com/home-controls/zigbee-studio) | A fast page for Zigbee2MQTT; shows the Sniffer's findings next to each device |
 | **Zigbee Sniffer** | This one: listen to your network |
-| [Zigbee Bridge](https://github.com/home-controls/zigbee-bridge) | Put your Zigbee coordinator on Ethernet, wherever reception is best |
+| [Stick Bridge](https://github.com/home-controls/stick-bridge) | Put your Zigbee coordinator (or another radio stick) on Ethernet, wherever reception is best |
 
 ## For developers
 
 How it works inside (the protocol, merging several sniffers, the coverage model, the API), and how
 to run it against simulated sniffers: [`zigbee_sniffer/README.md`](zigbee_sniffer/README.md) and
 [`zigbee_sniffer/dev/README.md`](zigbee_sniffer/dev/README.md). The shared look comes from
-[zigbee-ui](https://github.com/home-controls/zigbee-ui).
+[Home Controls UI](https://github.com/home-controls/home-controls-ui).
 
 ## How releases are made
 

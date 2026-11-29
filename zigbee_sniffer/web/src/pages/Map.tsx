@@ -5,7 +5,7 @@
 // Adapted from Zigbee Studio's floor maps (which read and set up this same map through the Sniffer).
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Card, Search } from "../kit/ui";
+import { Card, Search, Seg } from "../kit/ui";
 import { Icon } from "../kit/icons";
 import { useWidth } from "../kit/chart";
 import { confirmIt } from "../kit/dialog";
@@ -102,9 +102,7 @@ export function MapPage() {
         </div>
         {floors.length > 0 && (
           <div class="head-actions">
-            <div class="seg" role="group" aria-label="Floor">
-              {floors.map((x) => <button type="button" aria-pressed={floor?.id === x.id} onClick={() => pickFloor(x.id)}>{x.name}</button>)}
-            </div>
+            <Seg label="Floor" value={floor?.id ?? ""} onChange={pickFloor} options={floors.map((x) => ({ v: x.id, label: x.name }))} />
             <button type="button" class="btn small" onClick={() => setAdding(!adding)}><Icon name="plus" size={14} /> Floor</button>
             <button type="button" class={`btn small ${edit ? "primary" : ""}`} aria-pressed={edit} title="Place devices, set the scale, rename or delete this floor"
               onClick={() => setEdit(!edit)}><Icon name={edit ? "check" : "pencil"} size={14} /> {edit ? "Done" : "Edit layout"}</button>
@@ -528,7 +526,7 @@ function EditPanel({ floor, meta, cov, armed, setArmed, scaling, setScaling, onC
             <div class="place-head">Placed</div>
             {here.map((it) => (
               <div class="placed">
-                <span>{it.name} <span class="sub">{floorName(meta.positions[it.key].floor)}</span></span>
+                <span>{it.name} <span class="t-small muted">{floorName(meta.positions[it.key].floor)}</span></span>
                 <button type="button" class="link-btn" disabled={busy} onClick={() => run(() => post("api/map/positions", { clear: [it.key] }))}>Remove</button>
               </div>
             ))}

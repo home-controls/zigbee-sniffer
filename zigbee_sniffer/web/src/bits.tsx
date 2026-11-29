@@ -146,7 +146,7 @@ export function FindingsList({ flags, empty, who }: { flags: Finding[] | null | 
               {who && <><span class="who">{x.addr ? <DevLink addr={x.addr} name={x.name} /> : x.name}</span> </>}
               <span class="what">{x.text}</span><FindingTag x={x} />
             </div>
-            {x.detail && <div class="fdetail">{x.detail}</div>}
+            {x.detail && <div class="fdetail t-small">{x.detail}</div>}
           </div>
         </li>
       ))}
@@ -183,9 +183,9 @@ export function Incidents({ list, addr }: { list: any[]; addr?: string }) {
                 <span class="ink2">{f.when(start)} – {end ? f.when(end) : "now"} <span class="muted">({end ? f.dur(end - start) : "ongoing for " + f.dur(now - start)})</span></span>
               </div>
               {i.cause && <div class="ink2">Likely cause: {i.cause}</div>}
-              {i.detail && <div class="fdetail">{i.detail}</div>}
-              {bits.length > 0 && !i.detail && <div class="fdetail">{bits.join(" · ")}</div>}
-              <div class="inc-foot">
+              {i.detail && <div class="fdetail t-small">{i.detail}</div>}
+              {bits.length > 0 && !i.detail && <div class="fdetail t-small">{bits.join(" · ")}</div>}
+              <div class="inc-foot t-small">
                 {devs.length > 0 && (
                   <details>
                     <summary>{f.plural(devs.length, "device")}</summary>
@@ -283,7 +283,7 @@ export function FwVersion({ z }: { z: any }) {
   if (!z || !(z.installed || z.latest)) return <span class="muted">—</span>;
   const t = z.notes || undefined;
   if (z.latest && z.installed && z.latest !== z.installed) return <span title={t}>{z.installed} → <b>{z.latest}</b></span>;
-  return <span title={t}>{z.installed || z.latest}{z.state === "idle" && <span class="sub"> latest</span>}</span>;
+  return <span title={t}>{z.installed || z.latest}{z.state === "idle" && <span class="t-small muted"> latest</span>}</span>;
 }
 
 export function OtaTable({ list }: { list: any[] }) {
@@ -295,12 +295,12 @@ export function OtaTable({ list }: { list: any[] }) {
           {list.map((o) => (
             <tr>
               <td><DevLink addr={o.addr} name={o.name || o.addr} /></td>
-              <td><OtaBadge o={o} /> <span class="sub">{otaStatus(o)}</span></td>
+              <td><OtaBadge o={o} /> <span class="t-small muted">{otaStatus(o)}</span></td>
               <td><OtaBar p={o.progress} from={o.from} /></td>
               <td><FwVersion z={o.z2m} /></td>
               <td class="muted">{otaDownload(o)}</td>
               <td class="muted nowrap" title={o.started ? new Date(o.started * 1000).toLocaleString() : undefined}>
-                {o.started ? <>{f.hm(o.started)} <span class="sub">{f.ago(o.started)}</span></> : null}
+                {o.started ? <>{f.hm(o.started)} <span class="t-small muted">{f.ago(o.started)}</span></> : null}
               </td>
             </tr>
           ))}
@@ -327,7 +327,7 @@ export function OtaAvailable({ list }: { list: any[] }) {
 /** The sniffers that heard a frame, after its signal: "×2" (hover for each), or the one's name. */
 export function HeardBy({ hb }: { hb: any[] | undefined }) {
   if (!Array.isArray(hb) || !hb.length) return null;
-  if (hb.length > 1) return <span class="sub"> ×{hb.length}</span>;
-  return several.value ? <span class="sub"> {hb[0].name}</span> : null;
+  if (hb.length > 1) return <span class="t-small muted"> ×{hb.length}</span>;
+  return several.value ? <span class="t-small muted"> {hb[0].name}</span> : null;
 }
 export const heardTitle = (hb: any[] | undefined) => (Array.isArray(hb) && hb.length ? hb.map((h) => `${h.name} ${h.rssi} dBm`).join(" · ") : undefined);

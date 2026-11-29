@@ -52,7 +52,7 @@ export function FramesTable({ frames, compact, sel, onOpen }: { frames: any[]; c
       <thead><tr><th>Time</th><th class="num">Signal</th><th>Kind</th><th>Over the air</th><th>Network layer</th>{!compact && <th>Summary</th>}</tr></thead>
       <tbody>
         {frames.map((x) => {
-          if (x.gap) return <tr class="gap"><td colSpan={compact ? 5 : 6}>{x.text || "Frames skipped here"}</td></tr>;
+          if (x.gap) return <tr class="gap t-small"><td colSpan={compact ? 5 : 6}>{x.text || "Frames skipped here"}</td></tr>;
           const id = f.num(x.id);
           const file = x.file && f.num(x.n) ? x.file : null;
           const isSel = sel !== null && sel !== undefined && String(x.id) === String(sel);
@@ -65,7 +65,7 @@ export function FramesTable({ frames, compact, sel, onOpen }: { frames: any[]; c
                 {x.kind}
                 {x.retry && <> <Chip tone="warn" title="sent again: the first try got no ACK">resent</Chip></>}
                 {x.late && <> <Chip tone="muted" title="heard while the app was away; the bridge kept it and delivered it later">buffered</Chip></>}
-                {!x.ours && <span class="sub"> PAN {x.pan || "none"}</span>}
+                {!x.ours && <span class="t-small muted"> PAN {x.pan || "none"}</span>}
               </td>
               <td>
                 {x.src || x.dst
@@ -73,7 +73,7 @@ export function FramesTable({ frames, compact, sel, onOpen }: { frames: any[]; c
                   : <span class="muted">—</span>}
               </td>
               <td>{x.nwk_src && <><AddrLabel addr={x.nwk_src} name={x.nwk_src_name} /> <span class="muted">→</span> <AddrLabel addr={x.nwk_dst} name={x.nwk_dst_name} /></>}</td>
-              {!compact && <td class="wrap">{x.proto && <><span class="sub">{x.proto}</span>{" "}</>}{x.info}</td>}
+              {!compact && <td class="wrap">{x.proto && <><span class="t-small muted">{x.proto}</span>{" "}</>}{x.info}</td>}
             </tr>
           );
         })}
@@ -98,9 +98,9 @@ export function CaptureRows({ rows, file, sel }: { rows: any[]; file: string; se
               <td class="num" title={heardTitle(x.heard_by)}>{f.num(x.rssi) ?? ""}<HeardBy hb={x.heard_by} /></td>
               <td>{x.mac_src}</td><td>{x.mac_dst}</td><td>{x.nwk_src}</td><td>{x.nwk_dst}</td>
               <td class="wrap">
-                <span class="sub">{x.proto || x.kind}</span> {x.info || x.kind}
+                <span class="t-small muted">{x.proto || x.kind}</span> {x.info || x.kind}
                 {x.retry && <> <Chip tone="warn">resent</Chip></>}
-                {!x.ours && <span class="sub"> PAN {x.pan || "none"}</span>}
+                {!x.ours && <span class="t-small muted"> PAN {x.pan || "none"}</span>}
               </td>
             </tr>
           );
@@ -187,8 +187,8 @@ export function FrameDrawer() {
                 ["Signal", `${f.num(data.rssi) ?? "—"} dBm · LQI ${f.num(data.lqi) ?? "—"}`],
                 ["Kind", `${data.kind} · ${f.num(data.len) ?? "—"} bytes`],
               ]} />
-              <div class="tree"><Tree nodes={dec.tree} depth={0} /></div>
-              {dec.hex && <pre class="hex">{dec.hex}</pre>}
+              <div class="tree t-code"><Tree nodes={dec.tree} depth={0} /></div>
+              {dec.hex && <pre class="hex t-code">{dec.hex}</pre>}
             </>
           )}
         </div>

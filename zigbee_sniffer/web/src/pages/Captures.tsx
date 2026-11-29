@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../kit/icons";
+import { Card } from "../kit/ui";
 import { api } from "../api";
 import * as f from "../fmt";
 import { fileHour, hourFile } from "../logic";
@@ -161,7 +162,7 @@ export function Captures({ q: query }: { q: URLSearchParams }) {
         <button type="button" class="btn small" disabled={!res || offset + LIMIT >= (res?.total || 0) || loading} onClick={() => show({ offset: offset + LIMIT })}>Next <Icon name="chevron" size={14} /></button>
         <span class="muted small" role="status">{count}</span>
       </div>
-      <div class="card flush">
+      <Card class="flush">
         <div class="table-wrap cap" ref={tbl}>
           {!list && !listErr ? <Loading />
             : !files.length ? <div class="empty">No captures stored yet.</div>
@@ -169,7 +170,7 @@ export function Captures({ q: query }: { q: URLSearchParams }) {
                 : (res.rows || []).length ? <CaptureRows rows={res.rows} file={res.file} sel={sel} />
                   : <div class="empty">No frames match.</div>}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
