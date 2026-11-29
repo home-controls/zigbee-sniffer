@@ -597,6 +597,13 @@ details.card.more[open] summary {
     inset: 0;
     background: rgb(0 0 0 / 0.35);
     z-index: 40;
+    /* a button so that it is one to assistive technology: it looks like the plain scrim it was */
+    width: 100%;
+    height: 100%;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    cursor: default;
 }
 .drawer {
     position: fixed;

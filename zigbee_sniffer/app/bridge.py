@@ -32,7 +32,10 @@ def image_info(data: bytes) -> dict:
         raise ValueError("not an ESP-IDF app image (it should start with 0xE9)")
     if int.from_bytes(data[32:36], "little") != APP_DESC_MAGIC:
         raise ValueError("no app description in the image (is this the app .bin, not the bootloader or a merged image?)")
-    text = lambda a, b: data[a:b].split(b"\0")[0].decode(errors="replace")
+
+    def text(a: int, b: int) -> str:
+        return data[a:b].split(b"\0")[0].decode(errors="replace")
+
     chip_id = int.from_bytes(data[12:14], "little")
     project = text(80, 112)
     return {
@@ -144,7 +147,7 @@ class Bridge:
                 result = {"ok": r.status == 200, "message": text or f"HTTP {r.status}", "status": r.status}
         except (TimeoutError, aiohttp.ClientError) as e:
             result = {"ok": False, "message": f"the bridge didn't answer: {type(e).__name__} {e}".strip()}
-        except Exception as e:
+        except Exception as e:  # whatever happens, the update must not stay "running"
             log.exception("Firmware update of the %s failed", target)
             result = {"ok": False, "message": f"the update failed: {type(e).__name__} {e}".strip()}
         finally:

@@ -57,7 +57,7 @@ def test_a_bundled_name_hides_the_same_name_in_share(tmp_path, monkeypatch):
 
 
 def test_no_bundled_folder_outside_the_add_on(tmp_path, monkeypatch):
-    main, bundled, shared = load_main(tmp_path, monkeypatch)
+    main, _bundled, shared = load_main(tmp_path, monkeypatch)
     monkeypatch.setattr(main, "BUNDLED_DIR", tmp_path / "nowhere")
     (shared / "a.bin").write_bytes(radio_image("0.3.0"))
     assert [f["name"] for f in main.firmware_files()] == ["a.bin"]

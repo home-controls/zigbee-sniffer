@@ -273,7 +273,7 @@ class Store:
                     "offset_max = max(offset_max, excluded.offset_max), size = max(size, excluded.size), "
                     "offset_min = CASE WHEN offset_min IS NULL THEN excluded.offset_min "
                     "WHEN excluded.offset_min IS NULL THEN offset_min ELSE min(offset_min, excluded.offset_min) END",
-                    [(*k, *(list(v) + [None])[:4]) for k, v in (ota or {}).items()],
+                    [(*k, *[*v, None][:4]) for k, v in (ota or {}).items()],
                 )
                 db.executemany("INSERT INTO cmd_min VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n", [(*k, n) for k, n in cmds.items()])
                 db.executemany(

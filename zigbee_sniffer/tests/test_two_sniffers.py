@@ -2,6 +2,7 @@
 its match window; which sniffers heard each stored frame; a device's signal per sniffer; each
 sniffer's antenna gain in the coverage model; sniffer marks on device charts."""
 
+import itertools
 import math
 import random
 import sqlite3
@@ -218,7 +219,7 @@ def test_a_burst_keeps_its_spacing_when_the_clock_pairing_steps(monkeypatch):
     sn.prime(msgs)
     for t_, p in msgs:
         sn.handle(t_, p)
-    assert [round(b - a, 4) for a, b in zip(got, got[1:])] == [0.005, 0.005]
+    assert [round(b - a, 4) for a, b in itertools.pairwise(got)] == [0.005, 0.005]
 
 
 def test_a_reconnect_reports_the_jump_from_the_last_pairing(monkeypatch):
@@ -254,7 +255,7 @@ def test_a_reconnect_reports_the_jump_from_the_last_pairing(monkeypatch):
 
 
 def json_hello(bridge_us: int) -> bytes:
-    return ('{"bridge_us": %d}' % bridge_us).encode()
+    return f'{{"bridge_us": {bridge_us}}}'.encode()
 
 
 def test_the_first_read_with_hello_and_buffered_frames_is_timed_from_the_hello(monkeypatch):
@@ -328,7 +329,7 @@ def test_copies_of_frames_a_crash_cut_off_are_dropped(tmp_path):
     w = pcap.RotatingPcap(tmp_path)
     t = time.time()
     for i in range(3):
-        rel, n, end = w.write(t + i * 0.01, pcap.tap_packet(data(i), 25, -60, 10))
+        rel, n, _end = w.write(t + i * 0.01, pcap.tap_packet(data(i), 25, -60, 10))
         w.write_copies(rel, n, [("main", -60 - i)])
     w.close()
     path = tmp_path / rel
@@ -503,7 +504,7 @@ def test_a_bridge_that_restarted_is_paired_afresh_not_moved_by_its_old_uptime(mo
 
 
 def test_merger_starts_a_restarted_sniffers_correction_afresh_and_drops_absurd_ones():
-    m, s = merger()
+    m, _s = merger()
     m.link("a", True, now=0.0)
     m.link("b", True, now=0.0)
     m.skew["b"] = 0.0021

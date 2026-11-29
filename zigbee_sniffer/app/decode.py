@@ -59,8 +59,9 @@ _locks: dict[str, asyncio.Lock] = {}
 
 def _read(path: Path, start: int) -> tuple[list, int]:
     packets, end = [], start
-    for end, ts, data in pcap.iter_records(path, start):
+    for rec_end, ts, data in pcap.iter_records(path, start):
         packets.append((ts, *pcap.parse_tap(data)))
+        end = rec_end
     return packets, end
 
 
@@ -125,7 +126,7 @@ async def decoded(path: Path, tshark: Tshark, our_pan: int | None) -> list[tuple
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
         st = _cache.get(key)
-        size = path.stat().st_size
+        size = (await asyncio.to_thread(path.stat)).st_size
         if st is None or st.pan != our_pan or size < st.end:
             st = _Decoded(our_pan)
         start = max(st.end, len(pcap.GLOBAL_HEADER))

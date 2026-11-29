@@ -163,8 +163,8 @@ def _solve(rows: list[list[float]], ys: list[float], ws: list[float] | None = No
     """(Weighted) least squares by the normal equations (a handful of unknowns), Gaussian elimination."""
     k = len(rows[0])
     ws = ws or [1.0] * len(rows)
-    a = [[sum(w * r[i] * r[j] for r, w in zip(rows, ws)) for j in range(k)] for i in range(k)]
-    v = [sum(w * r[i] * y for r, y, w in zip(rows, ys, ws)) for i in range(k)]
+    a = [[sum(w * r[i] * r[j] for r, w in zip(rows, ws, strict=True)) for j in range(k)] for i in range(k)]
+    v = [sum(w * r[i] * y for r, y, w in zip(rows, ys, ws, strict=True)) for i in range(k)]
     for i in range(k):
         p = max(range(i, k), key=lambda r: abs(a[r][i]))
         if abs(a[p][i]) < 1e-9:
@@ -226,13 +226,13 @@ def _house(samples: list[dict], ys: list[float], ws: list[float], cross: bool, g
         if 15 <= n10 <= 50:
             return a, n10, (loss if use_floors else (0.0 if cross else DEFAULT_FLOOR_LOSS)), gains, False, use_floors
         # out of physical range: keep a typical n, fit the rest
-        ys2 = [y + DEFAULT_N10 * math.log10(sm["d"]) for y, sm in zip(ys, samples)]
+        ys2 = [y + DEFAULT_N10 * math.log10(sm["d"]) for y, sm in zip(ys, samples, strict=True)]
         r2 = attempt(False, cross, use_gains, ys2)
         if r2 is None:
             continue
         a2, _, loss2, gains2 = r2
         return a2, DEFAULT_N10, (max(0.0, loss2) if cross else DEFAULT_FLOOR_LOSS), gains2, True, cross
-    ys2 = [y + DEFAULT_N10 * math.log10(sm["d"]) for y, sm in zip(ys, samples)]
+    ys2 = [y + DEFAULT_N10 * math.log10(sm["d"]) for y, sm in zip(ys, samples, strict=True)]
     return statistics.mean(ys2), DEFAULT_N10, DEFAULT_FLOOR_LOSS, {}, True, False
 
 
@@ -278,7 +278,7 @@ def fit(samples: list[dict], ref: str | None = None) -> dict:
     offsets: dict[str, float] = {}
     for _ in range(12 if several else 1):
         per: dict[str, list[tuple[float, float]]] = {}
-        for s, w in zip(samples, ws):
+        for s, w in zip(samples, ws, strict=True):
             if s["device"] in several:
                 per.setdefault(s["device"], []).append((s["rssi"] - predict(s, a0), w))
         offsets = {d: _wmean(r) for d, r in per.items()}
@@ -289,7 +289,9 @@ def fit(samples: list[dict], ref: str | None = None) -> dict:
     resid = []
     for s in samples:
         others = (
-            [(s2["rssi"] - predict(s2, a0), w2) for s2, w2 in zip(samples, ws) if s2["device"] == s["device"] and s2 is not s] if s["device"] in several else []
+            [(s2["rssi"] - predict(s2, a0), w2) for s2, w2 in zip(samples, ws, strict=True) if s2["device"] == s["device"] and s2 is not s]
+            if s["device"] in several
+            else []
         )
         off = _wmean(others) * len(others) / (len(others) + 1.0) if others else 0.0
         resid.append(s["rssi"] - predict(s, a0 + off))

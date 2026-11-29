@@ -11,10 +11,10 @@ import {Captures} from "./pages/Captures";
 import {Device} from "./pages/Device";
 import {Devices} from "./pages/Devices";
 import {Live} from "./pages/Live";
-import {MapPage} from "./pages/Map";
+import {MapPage} from "./pages/MapPage";
 import {Mesh} from "./pages/Mesh";
 import {Overview} from "./pages/Overview";
-import {SnifferPage} from "./pages/Sniffer";
+import {SnifferPage} from "./pages/SnifferPage";
 import {RANGES, range, setRange, several, status, statusDown, where} from "./store";
 
 const {embedded} = initTheme("zbs.theme");

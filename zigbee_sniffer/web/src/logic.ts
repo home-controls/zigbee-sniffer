@@ -204,10 +204,11 @@ export function frameHay(f: any, time: (ts: number) => string): string {
         f.info,
         ...(Array.isArray(f.heard_by) ? f.heard_by.map((h: any) => h.name) : []),
     ];
-    return (f._h = parts
+    f._h = parts
         .filter((x) => x !== null && x !== undefined && x !== "")
         .join(" ")
-        .toLowerCase());
+        .toLowerCase();
+    return f._h;
 }
 
 /** A gap row is shown only between two frames (never first, last or next to another gap). */

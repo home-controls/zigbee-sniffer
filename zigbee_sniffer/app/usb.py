@@ -118,7 +118,7 @@ class SerialWriter:
 ESPRESSIF_VID = "303a"  # USB vendor id of the ESP32 chips' own USB (Serial/JTAG)
 
 
-class NotOurDevice(OSError):
+class NotOurDeviceError(OSError):
     pass
 
 
@@ -167,7 +167,7 @@ async def open_serial(path: str) -> tuple[asyncio.StreamReader, SerialWriter]:
     device_problem) or another program holds it exclusively."""
     problem = device_problem(path)  # before anything touches the device
     if problem:
-        raise NotOurDevice(problem)
+        raise NotOurDeviceError(problem)
     import fcntl  # Linux only (the add-on's container); tests use their own opener
     import termios
     import tty
@@ -251,8 +251,7 @@ class UsbRadio:
         return self.status
 
     async def run(self, every_s: float = 30) -> None:
-        while True:  # nothing to poll: the radio's messages keep the status current
-            await asyncio.sleep(3600)
+        await asyncio.Event().wait()  # nothing to poll: the radio's messages keep the status current
 
     def ack(self, payload: bytes) -> None:
         if len(payload) < proto.UPDATE_ACK.size or self.acks is None:
@@ -260,7 +259,7 @@ class UsbRadio:
         stage, offset, err = proto.UPDATE_ACK.unpack_from(payload)
         self.acks.put_nowait({"stage": stage, "offset": offset, "err": err})
 
-    async def _step(self, msg_type: int, payload: bytes, timeout: float, tries: int = 1) -> dict:
+    async def _step(self, msg_type: int, payload: bytes, timeout: float, tries: int = 1) -> dict:  # noqa: ASYNC109 - per try: a silent radio is sent the message again
         """Send one update message and wait for its ack; resend after a silent timeout."""
         assert self.acks is not None
         for _ in range(tries):
@@ -340,7 +339,7 @@ class UsbRadio:
             result = await self._trial(version, old)
         except UpdateError as e:
             result = {"ok": False, "message": str(e)}
-        except Exception as e:
+        except Exception as e:  # whatever happens, the update must not stay "running"
             log.exception("Firmware update of the USB radio failed")
             result = {"ok": False, "message": f"the update failed: {type(e).__name__} {e}".strip()}
         finally:
@@ -378,7 +377,7 @@ class UsbSniffer(Sniffer):
         return await self.opener(self.device)
 
     def open_failed(self, e: BaseException) -> str:
-        if isinstance(e, NotOurDevice):
+        if isinstance(e, NotOurDeviceError):
             text = str(e)
             return text[:1].upper() + text[1:]
         return f"Can't open {self.device}: {why(e, 'no answer')}"

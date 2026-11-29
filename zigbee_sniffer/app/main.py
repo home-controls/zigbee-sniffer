@@ -189,7 +189,7 @@ def on_dropped(ts: float, n: int) -> None:
 
 def emit(tx: merge.Tx) -> None:
     """One transmission (heard by one or more sniffers): capture, history, live view."""
-    sid, rssi, lqi = max(tx.copies, key=lambda c: c[1])  # the clearest copy stands for it
+    _sid, rssi, lqi = max(tx.copies, key=lambda c: c[1])  # the clearest copy stands for it
     ts, psdu = tx.ts, tx.psdu
     # The capture keeps every frame heard, whatever its network.
     packet = pcap.tap_packet(psdu, tx.channel, rssi, lqi)
@@ -220,7 +220,7 @@ def emit(tx: merge.Tx) -> None:
                 w.transport.abort()
                 continue
             w.write(rec)
-        except Exception:
+        except Exception:  # a gone Wireshark client
             S.live_clients.discard(w)
 
     info = ANALYZER.feed(ts, rssi, lqi, psdu, (rel, n) if rel else None, copies=list(tx.copies))
@@ -427,7 +427,7 @@ def z2m_events() -> list[dict]:
         ieee = e["ieee"]
         if not ieee and e["name"]:
             ieee = next((i for i, n in NAMES.by_ieee.items() if n == e["name"]), "")
-        addr = (NAMES.current_short(ieee) if ieee else None) or ("z2m" if not ieee else ieee)
+        addr = (NAMES.current_short(ieee) if ieee else None) or (ieee or "z2m")
         out.append({"ts": e["ts"], "kind": e["kind"], "addr": addr, "other": "z2m", "ieee": ieee, "detail": e["detail"], "file": "", "n": 0, "name": e["name"]})
     return out
 
@@ -548,9 +548,7 @@ def seed_merger() -> int:
         if not path.exists():
             continue
         rel = str(path.relative_to(CAPTURE_DIR)).replace("\\", "/")
-        n = 0
-        for _, ts, data in pcap.iter_records(path):
-            n += 1
+        for n, (_, ts, data) in enumerate(pcap.iter_records(path), 1):
             if ts >= now - merge.MEMORY_S:
                 recs.append((ts, pcap.parse_tap(data)[3], (rel, n)))
     return MERGER.seed(recs, now)
@@ -982,7 +980,7 @@ async def decode_live(frames: list[dict]) -> None:
         if not todo:
             return
         cols = await TSHARK.columns([(f["ts"], f["packet"]) for f in todo])
-        for f, c in zip(todo, cols):
+        for f, c in zip(todo, cols, strict=False):  # tshark may give fewer (or none): the rest get blanks below
             f["dec"] = c
         for f in todo:
             f.setdefault("dec", ("", ""))
@@ -1445,6 +1443,10 @@ async def api_firmware_inspect(request: web.Request) -> web.Response:
     return web.json_response({"info": info, "target": target, "problems": problems, "running": sn.web.status.get(target) if target else None})
 
 
+# the updates running in the background: the event loop keeps only a weak reference to a task
+_updates: set[asyncio.Task] = set()
+
+
 async def api_firmware_flash(request: web.Request) -> web.Response:
     """Send an image to a sniffer's bridge (radio images are relayed to its radio over the UART)."""
     sn = sniffer_of(request)
@@ -1480,7 +1482,9 @@ async def api_firmware_flash(request: web.Request) -> web.Response:
         result = await sn.web.update(target, data, UPDATE_TOKEN)
         sn.event("firmware_update", f"{target} {info['version']}: {result['message']}")
 
-    asyncio.create_task(run())
+    task = asyncio.create_task(run())
+    _updates.add(task)
+    task.add_done_callback(_updates.discard)
     return web.json_response({"started": True, "target": target, "version": info["version"]}, status=202)
 
 
@@ -1543,7 +1547,7 @@ async def api_trace(request: web.Request) -> web.Response:
     if msgs and TSHARK.enabled:
         await decode_live([m["frames"][0] for m in msgs.values()])
     out = []
-    for (ns, nd, seq), msg in msgs.items():
+    for (_ns, _nd, seq), msg in msgs.items():
         dec = msg["frames"][0].get("dec") or ("", "")
         out.append(
             {
@@ -1756,7 +1760,7 @@ async def errors(request: web.Request, handler):
 
 
 async def main() -> None:
-    if TIME_ZONE and not Path("/usr/share/zoneinfo", TIME_ZONE).exists() and os.name != "nt":
+    if TIME_ZONE and os.name != "nt" and not await asyncio.to_thread(Path("/usr/share/zoneinfo", TIME_ZONE).exists):
         log.warning("No time-zone data for %s: capture files are named in UTC", TIME_ZONE)
     log.info(
         "Time zone %s; our network: PAN %s; sniffers: %s",

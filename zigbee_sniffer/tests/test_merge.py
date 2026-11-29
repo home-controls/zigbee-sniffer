@@ -174,7 +174,7 @@ def test_copy_matches_the_nearest_identical_transmission():
 
 
 def test_late_copies_do_not_teach_skew():
-    m, s = merger(ref="a")
+    m, _s = merger(ref="a")
     f = data()
     m.add("a", 10.0, 25, -60, 200, f, False)
     m.add("b", 10.2, 25, -60, 200, f, True)  # a backlog frame

@@ -68,7 +68,7 @@ def test_chunk_end(tmp_path):
 def test_scan_and_rotating_writer_carry_on_after_a_crash(tmp_path):
     w = pcap.RotatingPcap(tmp_path)
     for i in range(4):
-        rel, n, end = w.write(T + i, packet(i))
+        rel, _n, end = w.write(T + i, packet(i))
     w.close()
     path = tmp_path / rel
     assert pcap.scan(path) == (4, end)

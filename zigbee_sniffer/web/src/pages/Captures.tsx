@@ -153,7 +153,11 @@ export function Captures({q: query}: {q: URLSearchParams}) {
         if (f.num(list.retention_days)) info.push(`kept ${f.num(list.retention_days)} days`);
     }
     const byDay: Record<string, any[]> = {};
-    for (const x of files) (byDay[x.file.split("/")[0]] ||= []).push(x);
+    for (const x of files) {
+        const day = x.file.split("/")[0];
+        byDay[day] ||= [];
+        byDay[day].push(x);
+    }
     const offset = cur.current.offset;
     const enter = (e: KeyboardEvent) => {
         if (e.key === "Enter") go();

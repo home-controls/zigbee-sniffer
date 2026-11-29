@@ -210,7 +210,7 @@ class Tshark:
             log.warning(self.last_error)
             return None
 
-    async def run(self, args: list[str], timeout: float = 300, background: bool = False) -> tuple[int, str, str]:
+    async def run(self, args: list[str], timeout: float = 300, background: bool = False) -> tuple[int, str, str]:  # noqa: ASYNC109 - on a timeout tshark must be killed, which a caller's asyncio.timeout wouldn't do
         async with self._bg if background else self._fg:
             proc = await self._spawn(args, asyncio.subprocess.PIPE)
             if proc is None:
@@ -226,7 +226,13 @@ class Tshark:
             return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
     async def fields(
-        self, path: Path, fields: list[str], dfilter: str = "", occurrence: str = "a", background: bool = False, timeout: float = 300
+        self,
+        path: Path,
+        fields: list[str],
+        dfilter: str = "",
+        occurrence: str = "a",
+        background: bool = False,
+        timeout: float = 300,  # noqa: ASYNC109 - passed on to run(), which kills tshark when it runs out
     ) -> list[dict] | None:
         """One dict per frame with the fields tshark knows (unknown ones are dropped and remembered).
         None when tshark failed (timed out, crashed, missing): the caller must not take that as
@@ -257,7 +263,7 @@ class Tshark:
             rows = []
             for line in out.splitlines():
                 vals = line.split("\t")
-                row = dict(zip(use, vals))
+                row = dict(zip(use, vals, strict=False))  # a line may hold fewer fields than were asked for
                 for orig, alias in _INFO_ALIASES.items():
                     if alias in row:
                         row[orig] = row.pop(alias)
@@ -353,7 +359,7 @@ class Tshark:
             cmd = _int(r.get("zbee_nwk.cmd.id", ""))
             minute = int(ts // 60) * 60
 
-            def event(kind, addr, other="", ieee="", detail=""):
+            def event(kind, addr, other="", ieee="", detail="", *, ts=ts, n=n, info=info):
                 events.append({"ts": ts, "kind": kind, "addr": addr, "other": other, "ieee": ieee, "detail": detail or info, "file": rel, "n": n})
 
             if cmd is None:
@@ -470,7 +476,7 @@ class Tshark:
         with tempfile.TemporaryDirectory(prefix="zbs-") as tmp:
             path = Path(tmp) / "frame.pcap"
             await asyncio.to_thread(pcap.write_file, path, [(ts, packet)])
-            rc, out, err = await self.run(["-n", "-r", str(path), "-V", "-x"], timeout=30)
+            _rc, out, err = await self.run(["-n", "-r", str(path), "-V", "-x"], timeout=30)
         return redact(out) if out else (err or "tshark printed nothing")
 
     async def stream(self, args: list[str]):

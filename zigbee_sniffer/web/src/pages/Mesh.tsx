@@ -145,7 +145,9 @@ export function Mesh() {
                     .filter((e) => e.a === n.addr || e.b === n.addr)
                     .sort((x, y) => (worst(x) || 9) - (worst(y) || 9))
                     .slice(0, 3)
-                    .forEach((e) => keep.add(e));
+                    .forEach((e) => {
+                        keep.add(e);
+                    });
             edges = edges.filter((e) => keep.has(e));
         } else if (links === "weak") edges = edges.filter((e) => (worst(e) || 0) >= 5);
         const kids: any[] = ed ? data.children.filter((c: any) => idx.has(c.child) && idx.has(c.parent)) : [];
@@ -257,6 +259,8 @@ export function Mesh() {
                 width={W}
                 height={H}
                 viewBox={`0 0 ${W} ${H}`}
+                role="img"
+                aria-label="The mesh: devices and the links between them"
                 onPointerMove={onMove}
                 onPointerUp={onUp}
                 onPointerCancel={() => {

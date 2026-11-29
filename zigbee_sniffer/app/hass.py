@@ -170,7 +170,7 @@ class HomeAssistant:
         """Zigbee2MQTT's bridge topics (MQTT's thread): queue what happened for the app's timeline."""
         try:
             self._z2m_message(msg.topic, msg.payload.decode("utf-8", "replace"), bool(msg.retain))
-        except Exception:
+        except Exception:  # a message we can't read must not stop MQTT's loop
             log.exception("Couldn't read Zigbee2MQTT's %s", msg.topic)
 
     def _z2m_message(self, topic: str, text: str, retained: bool) -> None:

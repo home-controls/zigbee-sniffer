@@ -360,6 +360,7 @@ export function TimeChart(c: {
                         </text>
                     )}
                     {hover !== null && <line class="crosshair" x1={cx(hover)} x2={cx(hover)} y1={M.t} y2={M.t + ph} />}
+                    {/* biome-ignore lint/a11y/noStaticElementInteractions: the pointer's hit area inside a role="img" chart; the chart's table has the same numbers */}
                     <rect
                         class={`hit ${c.pick === false ? "nopick" : ""}`}
                         x={M.l}

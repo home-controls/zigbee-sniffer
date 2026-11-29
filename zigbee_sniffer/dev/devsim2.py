@@ -29,7 +29,7 @@ rnd_lag = random.Random(13)
 HEAR_DBM = -100  # a bridge hears nothing weaker (--hear-dbm: higher, so each hears only part of the house)
 POS = {0x0000: (0, 10.0, 6.0)}
 STRENGTH = {}
-for i, (addr, name, kind, *_r) in enumerate(DEVS):
+for i, (addr, _name, _kind, *_r) in enumerate(DEVS):
     if addr != 0x0000:
         POS[addr] = (i % 2, rnd.uniform(1, W_M - 1), rnd.uniform(1, H_M - 1))
     STRENGTH[addr] = rnd.gauss(-40, 4)
@@ -47,7 +47,7 @@ def rssi_at(sender, sn) -> int | None:
     floors = abs(lv - slv)
     d = max(0.5, math.sqrt((x - sx) ** 2 + (y - sy) ** 2 + (floors * FLOOR_H) ** 2))
     r = STRENGTH[sender] - 27 * math.log10(d) - 13 * floors + sn["gain"] + rnd.gauss(0, 2.5)
-    return int(round(r)) if r > HEAR_DBM else None
+    return round(r) if r > HEAR_DBM else None
 
 
 class HouseNet(Net):

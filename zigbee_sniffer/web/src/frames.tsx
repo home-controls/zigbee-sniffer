@@ -269,7 +269,7 @@ export function FrameDrawer() {
     };
     return (
         <>
-            <div class="drawer-bg" onClick={closeFrame} />
+            <button type="button" class="drawer-bg" tabIndex={-1} aria-label="Close" onClick={closeFrame} />
             <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="fr-title" ref={box} onKeyDown={trap}>
                 <header>
                     <h2 id="fr-title">Frame</h2>
@@ -290,7 +290,7 @@ export function FrameDrawer() {
                                 onClick={() => {
                                     const v = !expanded;
                                     setExpanded(v);
-                                    box.current?.querySelectorAll("details").forEach((d) => (d.open = v));
+                                    for (const d of box.current?.querySelectorAll("details") ?? []) d.open = v;
                                 }}
                             >
                                 {expanded ? "Collapse all" : "Expand all"}

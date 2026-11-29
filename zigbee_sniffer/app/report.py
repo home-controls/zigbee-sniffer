@@ -150,7 +150,7 @@ def find_path(hops: dict[tuple[str, str], int], start: str, end: str) -> list[st
         if cur in used:
             return fwd[: fwd.index(cur) + 1] + back
         back.insert(0, cur)
-    return fwd + [None] + back
+    return [*fwd, None, *back]
 
 
 def _split_noack(row: dict, resent: int) -> None:
@@ -237,7 +237,7 @@ class Report:
         val = fn(*args)
         self._cache[key] = (time.time(), gen, val)
         if len(self._cache) > 200:  # time-keyed entries pile up: keep the newest
-            for k, _ in sorted(list(self._cache.items()), key=lambda kv: kv[1][0])[:100]:
+            for k, _ in sorted(self._cache.items(), key=lambda kv: kv[1][0])[:100]:
                 self._cache.pop(k, None)
         return val
 
@@ -516,9 +516,10 @@ class Report:
                 nxt = sessions[i + 1]["start"] if i + 1 < len(sessions) else now + 1
                 result = None
                 for mk in ends.get(addr, []):  # how it ended: a result after it began (Zigbee2MQTT's, with the versions, wins)
-                    if ss["start"] <= mk["ts"] <= min(nxt, end_ts + 900):
-                        if result is None or ("updated from" in (mk["detail"] or "") and "updated from" not in (result["detail"] or "")):
-                            result = mk
+                    if ss["start"] <= mk["ts"] <= min(nxt, end_ts + 900) and (
+                        result is None or ("updated from" in (mk["detail"] or "") and "updated from" not in (result["detail"] or ""))
+                    ):
+                        result = mk
                 size, hi, lo = ss["size"], ss["hi"], ss["lo"]
                 dur = max(60, end_ts - ss["start"])
                 # (lo is None for minutes stored before 0.5.4: where it began isn't known, nor how much came)
@@ -642,7 +643,7 @@ class Report:
             if ns and ns != ms:
                 relayers.setdefault(ns, Counter())[ms] += h["n"]
         reported: dict[str, list[dict]] = {}  # device -> routers' entries about it
-        for router, rows in tables.items():
+        for rows in tables.values():
             for r in rows:
                 reported.setdefault(r["neighbor"], []).append(r)
         resend_to: dict[str, list] = {}

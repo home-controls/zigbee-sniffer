@@ -359,7 +359,7 @@ class Sniffer:
                     for msg_type, payload in msgs:
                         try:
                             self.handle(msg_type, payload)
-                        except Exception:
+                        except Exception:  # one bad message must not end the link or the app
                             self.bad_messages += 1
                             if self.bad_messages <= 5 or self.bad_messages % 1000 == 0:
                                 log.exception("%s: couldn't handle a message of type 0x%02x (%d so far)", self.name, msg_type, self.bad_messages)
@@ -381,7 +381,7 @@ class Sniffer:
     def _hook(self, fn, *args) -> None:
         try:
             fn(*args)
-        except Exception:
+        except Exception:  # the app's bookkeeping must not end the link
             log.exception("%s: a connection hook failed", self.name)
 
     def summary(self) -> dict:

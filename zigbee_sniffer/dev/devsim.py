@@ -7,6 +7,7 @@ dissect them without a key (real networks encrypt them).
 
 import argparse
 import asyncio
+import itertools
 import json
 import random
 import struct
@@ -119,7 +120,7 @@ class Net:
         self.nwk_seq: dict[int, int] = {}
         self.aps = 0
         self.next: dict[tuple, float] = {}
-        for addr, name, kind, *_ in DEVS:
+        for addr, _name, kind, *_ in DEVS:
             if kind != E:
                 self.next[("ls", addr)] = t0 + random.random() * 15
             else:
@@ -144,7 +145,7 @@ class Net:
 
     def emit(self, ts, psdu, sender):
         base = ADDRS[sender][3] if sender in ADDRS else -80
-        rssi = int(round(base + random.gauss(0, 2.2)))
+        rssi = round(base + random.gauss(0, 2.2))
         lqi = max(0, min(255, int((rssi + 105) * 2.4)))
         self.out.append((ts, psdu, rssi, lqi))
 
@@ -186,7 +187,7 @@ class Net:
         """One MAC hop with retries; returns (time after, delivered)."""
         loss = max(ADDRS[a][5], ADDRS[b][5]) if a in ADDRS and b in ADDRS else 0.02
         seq = self.ms(a)
-        for attempt in range(4):
+        for _attempt in range(4):
             psdu = self.mac(a, b, nwk_payload, seq)
             self.emit(ts, psdu, a)
             end = ts + (len(psdu) + 8) * 32e-6  # on air: preamble, SFD, PHR and FCS besides the PSDU
@@ -201,7 +202,7 @@ class Net:
 
     def message(self, ts, path, nsrc, ndst, payload, ftype=0):
         nseq = self.ns(nsrc)
-        for a, b in zip(path, path[1:]):
+        for a, b in itertools.pairwise(path):
             ts, ok = self.hop(ts, a, b, self.nwk(nsrc, ndst, payload, nseq, ftype))
             if not ok:
                 # the router that couldn't deliver tells the network
@@ -309,7 +310,10 @@ async def serve(args, net: Net) -> None:
     clients: dict[asyncio.StreamWriter, str] = {}  # writer -> "pending" | "at" | "plain"
     buffer: list[tuple] = []
     wall0 = time.time()
-    bus = lambda ts: int((ts - wall0) * 1e6) + 5_000_000  # bridge clock: us since its boot
+
+    def bus(ts: float) -> int:  # bridge clock: us since its boot
+        return int((ts - wall0) * 1e6) + 5_000_000
+
     state = {"down_until": 0.0, "radio_frames": 0, "dropped": 0, "next_drop": time.time() + args.drop_every}
     start_mono = time.monotonic()
 

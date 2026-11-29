@@ -113,7 +113,8 @@ export function MapPage() {
         if (editRef.current && !forceRef.current && lastRef.current) return lastRef.current;
         forceRef.current = false;
         const [meta, cov] = await Promise.all([api<Meta>("api/map"), api<Cov>(`api/map/coverage?range=${range.value}`)]);
-        return (lastRef.current = {meta, cov});
+        lastRef.current = {meta, cov};
+        return lastRef.current;
     }, [range.value]);
     const {err, refresh} = both;
     const data = both.data;
@@ -549,6 +550,8 @@ function FloorView({
                         width={W}
                         height={H}
                         viewBox={`0 0 ${W} ${H}`}
+                        role="img"
+                        aria-label={`${floor.name}: devices, sniffers and coverage`}
                         onPointerMove={onMove}
                         onPointerUp={onUp}
                         onPointerLeave={() => setTip(null)}
