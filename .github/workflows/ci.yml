@@ -7,7 +7,14 @@
 #   addon     Add-on: lint, base images            Home Assistant's add-on linter; base images pinned by digest
 #   image     Image (<arch>)                       the add-on image builds for each architecture; the tests pass inside
 #   repo      Repository: version, lint, ...       version files and changelog, Ruff, zizmor, the privacy check
-# Read-only: the only secret is the privacy patterns. Every job runs on GitHub's hosted runners.
+# Read-only: the only secret is the privacy patterns.
+#
+# Runners: the organisation's self-hosted TrueNAS runner (ephemeral: a fresh container per job, label "self-hosted")
+# takes the runs this repository's own people start. Pull requests from forks and Dependabot's run untrusted code, so
+# they go to GitHub's hosted runners, never the self-hosted one; fork runs also wait for the maintainer's approval
+# (repository setting). The release workflow passes runner "ubuntu-24.04", so a release is always checked on GitHub's
+# clean runners. The jobs that need Docker or a container (firmware, addon, image) always run hosted: the TrueNAS
+# runner has no container runtime.
 name: CI
 
 on:
@@ -15,6 +22,11 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      runner:
+        description: runs-on for the jobs that may use the self-hosted runner
+        type: string
+        required: false
     secrets:
       PRIVATE_PATTERNS:
         required: false
@@ -32,7 +44,7 @@ env:
 jobs:
   python:
     name: "Python: tests"
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner || ((github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]')) && 'ubuntu-24.04' || 'self-hosted') }}
     permissions:
       contents: read
     steps:
@@ -50,7 +62,7 @@ jobs:
 
   web:
     name: "Web page: lint, types, tests, build"
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner || ((github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]')) && 'ubuntu-24.04' || 'self-hosted') }}
     permissions:
       contents: read
     defaults:
@@ -187,7 +199,7 @@ jobs:
 
   repo:
     name: "Repository: version, lint, workflows, privacy"
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner || ((github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]')) && 'ubuntu-24.04' || 'self-hosted') }}
     permissions:
       contents: read
     steps:
