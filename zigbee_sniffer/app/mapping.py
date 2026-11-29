@@ -64,8 +64,16 @@ class FloorMaps:
         raise KeyError(f"no floor {fid}")
 
     def add_floor(self, name: str, level: int, width_m: float | None, height_m: float | None) -> dict:
-        f = {"id": uuid.uuid4().hex[:8], "name": name or "Floor", "level": int(level), "image": None,
-             "img_w": None, "img_h": None, "scale": None, "created": time.time()}
+        f = {
+            "id": uuid.uuid4().hex[:8],
+            "name": name or "Floor",
+            "level": int(level),
+            "image": None,
+            "img_w": None,
+            "img_h": None,
+            "scale": None,
+            "created": time.time(),
+        }
         if width_m and height_m:
             f["width_m"], f["height_m"] = float(width_m), float(height_m)
         self.data["floors"].append(f)
@@ -117,8 +125,7 @@ class FloorMaps:
         for key, pos in (put or {}).items():
             if pos.get("floor") not in floors:
                 raise ValueError(f"no floor {pos.get('floor')}")
-            self.data["positions"][str(key)] = {"floor": pos["floor"], "x": min(1.0, max(0.0, float(pos["x"]))),
-                                                "y": min(1.0, max(0.0, float(pos["y"])))}
+            self.data["positions"][str(key)] = {"floor": pos["floor"], "x": min(1.0, max(0.0, float(pos["x"]))), "y": min(1.0, max(0.0, float(pos["y"])))}
         for key in clear or []:
             self.data["positions"].pop(str(key), None)
         self.save()
@@ -207,7 +214,7 @@ def _house(samples: list[dict], ys: list[float], ws: list[float], cross: bool, g
             loss, i = x[i], i + 1
         return x[0], n10, loss, ({g: x[i + k] for k, g in enumerate(gain_ids)} if use_gains else {})
 
-    for use_gains in ((True, False) if gain_ids else (False,)):
+    for use_gains in (True, False) if gain_ids else (False,):
         use_floors = cross
         r = attempt(True, use_floors, use_gains, ys)
         if r and use_floors and r[2] < 0:  # a negative floor loss is noise: fit without it
@@ -240,9 +247,12 @@ def fit(samples: list[dict], ref: str | None = None) -> dict:
     fit's reported error was about half the real one). The reported error is leave-one-out: each
     measurement predicted without itself."""
     if len(samples) < MIN_SAMPLES:
-        return {"ok": False, "samples": len(samples),
-                "why": f"needs at least {MIN_SAMPLES} measurements (a placed sniffer hearing a placed device, "
-                       f"both on floors with a scale); there are {len(samples)}"}
+        return {
+            "ok": False,
+            "samples": len(samples),
+            "why": f"needs at least {MIN_SAMPLES} measurements (a placed sniffer hearing a placed device, "
+            f"both on floors with a scale); there are {len(samples)}",
+        }
     ws = [min(10.0, math.sqrt(max(1, s.get("n") or 1))) for s in samples]
     cross = any(s["floors"] for s in samples)
     per_sniffer: dict = {}
@@ -274,20 +284,33 @@ def fit(samples: list[dict], ref: str | None = None) -> dict:
         offsets = {d: _wmean(r) for d, r in per.items()}
         if (n10_fixed and not gain_ids) or not several:
             break
-        a0, n10, loss, gains, n10_fixed, loss_fitted = _house(
-            samples, [s["rssi"] - offsets.get(s["device"], 0.0) for s in samples], ws, cross, gain_ids)
+        a0, n10, loss, gains, n10_fixed, loss_fitted = _house(samples, [s["rssi"] - offsets.get(s["device"], 0.0) for s in samples], ws, cross, gain_ids)
     # leave-one-out: a device's offset from its *other* measurements, shrunk toward the house
     resid = []
     for s in samples:
-        others = [(s2["rssi"] - predict(s2, a0), w2) for s2, w2 in zip(samples, ws)
-                  if s2["device"] == s["device"] and s2 is not s] if s["device"] in several else []
+        others = (
+            [(s2["rssi"] - predict(s2, a0), w2) for s2, w2 in zip(samples, ws) if s2["device"] == s["device"] and s2 is not s] if s["device"] in several else []
+        )
         off = _wmean(others) * len(others) / (len(others) + 1.0) if others else 0.0
         resid.append(s["rssi"] - predict(s, a0 + off))
     rmse = math.sqrt(sum(r * r for r in resid) / len(resid))
     offsets = {d: v * count[d] / (count[d] + 1.0) for d, v in offsets.items()}
     gain_rows = ([{"sniffer": ref, "db": 0.0, "ref": True, "samples": per_sniffer.get(ref, 0)}] if gain_ids else []) + [
-        {"sniffer": g, "db": round(gains[g], 1), "ref": False, "samples": per_sniffer[g]} for g in gain_ids if g in gains]
-    return {"ok": True, "samples": len(samples), "devices": len(count), "a0": round(a0, 1), "n": round(n10 / 10, 2),
-            "n10": n10, "n_fixed": n10_fixed, "floor_loss": round(loss, 1), "floor_loss_fitted": loss_fitted,
-            "rmse": round(rmse, 1), "devices_with_strength": len(offsets), "offsets": offsets,
-            "gains": gain_rows, "gain_ref": ref}
+        {"sniffer": g, "db": round(gains[g], 1), "ref": False, "samples": per_sniffer[g]} for g in gain_ids if g in gains
+    ]
+    return {
+        "ok": True,
+        "samples": len(samples),
+        "devices": len(count),
+        "a0": round(a0, 1),
+        "n": round(n10 / 10, 2),
+        "n10": n10,
+        "n_fixed": n10_fixed,
+        "floor_loss": round(loss, 1),
+        "floor_loss_fitted": loss_fitted,
+        "rmse": round(rmse, 1),
+        "devices_with_strength": len(offsets),
+        "offsets": offsets,
+        "gains": gain_rows,
+        "gain_ref": ref,
+    }

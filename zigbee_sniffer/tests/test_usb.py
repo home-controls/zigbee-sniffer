@@ -6,10 +6,9 @@ import asyncio
 import os
 import time
 
-import pytest
-
 import bridge
 import proto
+import pytest
 import sniffers
 import usb
 from test_bridge import app_desc, esp_image
@@ -143,9 +142,15 @@ def fast(monkeypatch):
 
 def usb_sniffer(radio: FakeRadio, got: list | None = None) -> usb.UsbSniffer:
     sink = got if got is not None else []
-    return usb.UsbSniffer("usb_sniffer", "USB sniffer", "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit-if00",
-                          lambda s, ts, ch, rssi, lqi, psdu, late: sink.append((ts, psdu)), lambda ts, n: None,
-                          lambda: 25, opener=radio.opener)
+    return usb.UsbSniffer(
+        "usb_sniffer",
+        "USB sniffer",
+        "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit-if00",
+        lambda s, ts, ch, rssi, lqi, psdu, late: sink.append((ts, psdu)),
+        lambda ts, n: None,
+        lambda: 25,
+        opener=radio.opener,
+    )
 
 
 async def started(sn: usb.UsbSniffer) -> asyncio.Task:
@@ -374,8 +379,15 @@ def test_frames_kept_while_the_port_was_closed_dont_skew_the_clock(clock):
     minute before the app opened the port, the first (stale) frame paired the clock 53 s off, and the
     merger took the correction for drift and kept it as the sniffer's skew."""
     got = []
-    sn = usb.UsbSniffer("ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late)),
-                        lambda ts, n: None, lambda: 25, opener=FakeRadio().opener)
+    sn = usb.UsbSniffer(
+        "ha_box",
+        "HA box",
+        "/dev/ttyACM0",
+        lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late)),
+        lambda ts, n: None,
+        lambda: 25,
+        opener=FakeRadio().opener,
+    )
     moves = []
     sn.on_offset = moves.append
     sn.greet(FakeWriter(FakeRadio()))
@@ -409,8 +421,9 @@ def test_a_stale_receive_stamp_is_not_a_radio_restart(clock):
     """ESP-IDF's driver can hand a frame the timestamp its receive slot got long ago (the radio was
     busy draining its USB backlog). 0.6.2-0.6.3 took the clock going backwards for a restart."""
     got = []
-    sn = usb.UsbSniffer("ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append(ts),
-                        lambda ts, n: None, lambda: 25, opener=FakeRadio().opener)
+    sn = usb.UsbSniffer(
+        "ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append(ts), lambda ts, n: None, lambda: 25, opener=FakeRadio().opener
+    )
     restarts, moves = [], []
     sn.on_clock_restart = lambda: restarts.append(1)
     sn.on_offset = moves.append

@@ -37,10 +37,29 @@ log = logging.getLogger("hass")
 
 BASE = "zigbee_sniffer"
 EVENT_TYPE = "zigbee_sniffer_event"
-EVENT_KINDS = {"leave", "rejoin", "rejoin_response", "announce", "network_status", "orphan", "address_change",
-               "address_reused", "association", "association_response", "sniffer_offline", "sniffer_back", "sniffer_added",
-               "bridge_reboot", "radio_reboot", "firmware_update", "incident", "ota_done", "ota_failed",
-               "address_conflict", "bad_frame_counter"}
+EVENT_KINDS = {
+    "leave",
+    "rejoin",
+    "rejoin_response",
+    "announce",
+    "network_status",
+    "orphan",
+    "address_change",
+    "address_reused",
+    "association",
+    "association_response",
+    "sniffer_offline",
+    "sniffer_back",
+    "sniffer_added",
+    "bridge_reboot",
+    "radio_reboot",
+    "firmware_update",
+    "incident",
+    "ota_done",
+    "ota_failed",
+    "address_conflict",
+    "bad_frame_counter",
+}
 Z2M_EVENTS = {"device_joined", "device_interview", "device_leave", "device_announce"}
 EVENT_MAX_AGE_S = 600  # events older than this (counted from stored captures after a restart) aren't fired
 HEALTH = {3: "problem", 2: "warning", 1: "note", 0: "ok"}
@@ -81,9 +100,11 @@ class HomeAssistant:
         self.version = version
         self.client = None
         self.connected = False
-        self.error = "" if self.enabled else ("off in the app's options" if not enabled else
-                                              "not running as a Home Assistant add-on" if not self.token else
-                                              "paho-mqtt missing")
+        self.error = (
+            ""
+            if self.enabled
+            else ("off in the app's options" if not enabled else "not running as a Home Assistant add-on" if not self.token else "paho-mqtt missing")
+        )
         self._announced: set[str] = set()  # discovery topics published since the last connect
         self._last: dict[str, str] = {}  # state topic -> last payload (publish changes only)
         self._recent_events: dict[tuple, float] = {}
@@ -103,7 +124,7 @@ class HomeAssistant:
         try:
             async with self._http().get("http://supervisor/services/mqtt", timeout=aiohttp.ClientTimeout(total=10)) as r:
                 cfg = (await r.json()).get("data") or {}
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+        except (TimeoutError, aiohttp.ClientError, ValueError) as e:
             self.error = f"no MQTT broker from the Supervisor: {e}"
             log.warning(self.error)
             return
@@ -149,12 +170,12 @@ class HomeAssistant:
         """Zigbee2MQTT's bridge topics (MQTT's thread): queue what happened for the app's timeline."""
         try:
             self._z2m_message(msg.topic, msg.payload.decode("utf-8", "replace"), bool(msg.retain))
-        except Exception:  # noqa: BLE001 - a message we can't read must not stop MQTT's loop
+        except Exception:
             log.exception("Couldn't read Zigbee2MQTT's %s", msg.topic)
 
     def _z2m_message(self, topic: str, text: str, retained: bool) -> None:
         now = time.time()
-        sub = topic[len(self.z2m_base) + 1:]
+        sub = topic[len(self.z2m_base) + 1 :]
         try:
             data = json.loads(text)
         except ValueError:
@@ -168,23 +189,32 @@ class HomeAssistant:
             if state == "online":
                 away = now - prev[1]
                 kind = "z2m_restart" if away < 600 else "z2m_online"
-                self.z2m_events.append({"ts": now, "kind": kind, "ieee": "", "name": "",
-                                        "detail": f"Zigbee2MQTT {'restarted' if kind == 'z2m_restart' else 'is online again'} "
-                                                  f"(offline for {round(away)} s)"})
+                self.z2m_events.append(
+                    {
+                        "ts": now,
+                        "kind": kind,
+                        "ieee": "",
+                        "name": "",
+                        "detail": f"Zigbee2MQTT {'restarted' if kind == 'z2m_restart' else 'is online again'} (offline for {round(away)} s)",
+                    }
+                )
             elif state == "offline":
-                self.z2m_events.append({"ts": now, "kind": "z2m_offline", "ieee": "", "name": "",
-                                        "detail": "Zigbee2MQTT went offline"})
+                self.z2m_events.append({"ts": now, "kind": "z2m_offline", "ieee": "", "name": "", "detail": "Zigbee2MQTT went offline"})
         elif sub == "bridge/event" and isinstance(data, dict) and not retained:
             kind = data.get("type")
             if kind not in Z2M_EVENTS:
                 return
             d = data.get("data") or {}
             status = d.get("status")
-            word = {"device_joined": "joined the network", "device_leave": "left the network (Zigbee2MQTT)",
-                    "device_announce": "announced itself (Zigbee2MQTT)",
-                    "device_interview": f"interview {status}" if status else "interview"}[kind]
-            self.z2m_events.append({"ts": now, "kind": kind, "ieee": str(d.get("ieee_address") or "").lower(),
-                                    "name": d.get("friendly_name") or "", "detail": word})
+            word = {
+                "device_joined": "joined the network",
+                "device_leave": "left the network (Zigbee2MQTT)",
+                "device_announce": "announced itself (Zigbee2MQTT)",
+                "device_interview": f"interview {status}" if status else "interview",
+            }[kind]
+            self.z2m_events.append(
+                {"ts": now, "kind": kind, "ieee": str(d.get("ieee_address") or "").lower(), "name": d.get("friendly_name") or "", "detail": word}
+            )
         elif sub.startswith("bridge/response/device/ota_update") and isinstance(data, dict) and not retained:
             d = data.get("data") or {}
             ok = data.get("status") == "ok"
@@ -195,11 +225,14 @@ class HomeAssistant:
                     return v.get("software_build_id") or v.get("date_code") or "?"
                 return str(v) if v is not None else "?"
 
-            detail = (f"firmware updated from {version(d.get('from'))} to {version(d.get('to'))} (Zigbee2MQTT)" if ok and (d.get("from") or d.get("to"))
-                      else "firmware update finished (Zigbee2MQTT)" if ok
-                      else f"firmware update failed (Zigbee2MQTT): {str(data.get('error') or '')[:200]}")
-            self.z2m_events.append({"ts": now, "kind": "ota_done" if ok else "ota_failed", "ieee": "", "name": str(name),
-                                    "detail": detail})
+            detail = (
+                f"firmware updated from {version(d.get('from'))} to {version(d.get('to'))} (Zigbee2MQTT)"
+                if ok and (d.get("from") or d.get("to"))
+                else "firmware update finished (Zigbee2MQTT)"
+                if ok
+                else f"firmware update failed (Zigbee2MQTT): {str(data.get('error') or '')[:200]}"
+            )
+            self.z2m_events.append({"ts": now, "kind": "ota_done" if ok else "ota_failed", "ieee": "", "name": str(name), "detail": detail})
 
     def take_z2m_events(self) -> list[dict]:
         out = []
@@ -227,45 +260,107 @@ class HomeAssistant:
     # ------------------------------------------------------------ the sniffer's entities
 
     def _sniffer_device(self) -> dict:
-        return {"identifiers": [BASE], "name": "Zigbee Sniffer", "manufacturer": "Zigbee Sniffer",
-                "model": "ESP32-C6 radio + ESP32-S3 bridge", "sw_version": self.version}
+        return {
+            "identifiers": [BASE],
+            "name": "Zigbee Sniffer",
+            "manufacturer": "Zigbee Sniffer",
+            "model": "ESP32-C6 radio + ESP32-S3 bridge",
+            "sw_version": self.version,
+        }
 
     def _announce_sniffer(self) -> None:
         dev, st = self._sniffer_device(), f"{BASE}/sniffer"
 
         def sensor(oid, name, template, **extra):
-            self._announce("sensor", oid, {"name": name, "unique_id": f"{BASE}_{oid}", "state_topic": st,
-                                           "value_template": template, "device": dev, **extra})
+            self._announce("sensor", oid, {"name": name, "unique_id": f"{BASE}_{oid}", "state_topic": st, "value_template": template, "device": dev, **extra})
 
-        self._announce("binary_sensor", "connected", {
-            "name": "Connected", "unique_id": f"{BASE}_connected", "state_topic": st, "device": dev,
-            "device_class": "connectivity", "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}"})
-        self._announce("binary_sensor", "radio_link", {
-            "name": "Radio link problem", "unique_id": f"{BASE}_radio_link", "state_topic": st, "device": dev,
-            "device_class": "problem", "entity_category": "diagnostic",
-            "value_template": "{{ 'OFF' if value_json.radio_link else 'ON' }}"})
-        sensor("problems", "Zigbee devices with problems", "{{ value_json.problems }}", icon="mdi:alert-outline",
-               state_class="measurement", json_attributes_topic=f"{BASE}/problems")
-        sensor("frames_per_minute", "Frames per minute", "{{ value_json.frames_per_minute }}",
-               unit_of_measurement="frames/min", state_class="measurement", icon="mdi:access-point-network")
-        sensor("channel_busy", "Channel busy", "{{ value_json.channel_busy }}", unit_of_measurement="%",
-               state_class="measurement", icon="mdi:chart-bell-curve")
-        sensor("resent", "Frames resent", "{{ value_json.resent }}", unit_of_measurement="%",
-               state_class="measurement", icon="mdi:repeat")
-        sensor("wifi_signal", "Bridge Wi-Fi signal", "{{ value_json.wifi_rssi }}", unit_of_measurement="dBm",
-               device_class="signal_strength", state_class="measurement", entity_category="diagnostic")
-        sensor("disconnects", "Bridge disconnects (24 h)", "{{ value_json.disconnects_24h }}",
-               state_class="measurement", icon="mdi:wifi-off", entity_category="diagnostic")
-        sensor("buffered_frames", "Frames delivered late", "{{ value_json.buffered_frames }}",
-               state_class="total_increasing", icon="mdi:tray-full", entity_category="diagnostic")
-        sensor("radio_firmware", "Radio firmware", "{{ value_json.radio_firmware }}", icon="mdi:chip",
-               entity_category="diagnostic", json_attributes_topic=st,
-               json_attributes_template="{{ {'version': value_json.radio_version} | tojson }}")
-        sensor("bridge_firmware", "Bridge firmware", "{{ value_json.bridge_firmware }}", icon="mdi:chip",
-               entity_category="diagnostic", json_attributes_topic=st,
-               json_attributes_template="{{ {'version': value_json.bridge_version, 'partition': value_json.bridge_partition} | tojson }}")
-        sensor("channel", "Zigbee channel", "{{ value_json.channel }}", icon="mdi:radio-tower",
-               entity_category="diagnostic")
+        self._announce(
+            "binary_sensor",
+            "connected",
+            {
+                "name": "Connected",
+                "unique_id": f"{BASE}_connected",
+                "state_topic": st,
+                "device": dev,
+                "device_class": "connectivity",
+                "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}",
+            },
+        )
+        self._announce(
+            "binary_sensor",
+            "radio_link",
+            {
+                "name": "Radio link problem",
+                "unique_id": f"{BASE}_radio_link",
+                "state_topic": st,
+                "device": dev,
+                "device_class": "problem",
+                "entity_category": "diagnostic",
+                "value_template": "{{ 'OFF' if value_json.radio_link else 'ON' }}",
+            },
+        )
+        sensor(
+            "problems",
+            "Zigbee devices with problems",
+            "{{ value_json.problems }}",
+            icon="mdi:alert-outline",
+            state_class="measurement",
+            json_attributes_topic=f"{BASE}/problems",
+        )
+        sensor(
+            "frames_per_minute",
+            "Frames per minute",
+            "{{ value_json.frames_per_minute }}",
+            unit_of_measurement="frames/min",
+            state_class="measurement",
+            icon="mdi:access-point-network",
+        )
+        sensor("channel_busy", "Channel busy", "{{ value_json.channel_busy }}", unit_of_measurement="%", state_class="measurement", icon="mdi:chart-bell-curve")
+        sensor("resent", "Frames resent", "{{ value_json.resent }}", unit_of_measurement="%", state_class="measurement", icon="mdi:repeat")
+        sensor(
+            "wifi_signal",
+            "Bridge Wi-Fi signal",
+            "{{ value_json.wifi_rssi }}",
+            unit_of_measurement="dBm",
+            device_class="signal_strength",
+            state_class="measurement",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "disconnects",
+            "Bridge disconnects (24 h)",
+            "{{ value_json.disconnects_24h }}",
+            state_class="measurement",
+            icon="mdi:wifi-off",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "buffered_frames",
+            "Frames delivered late",
+            "{{ value_json.buffered_frames }}",
+            state_class="total_increasing",
+            icon="mdi:tray-full",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "radio_firmware",
+            "Radio firmware",
+            "{{ value_json.radio_firmware }}",
+            icon="mdi:chip",
+            entity_category="diagnostic",
+            json_attributes_topic=st,
+            json_attributes_template="{{ {'version': value_json.radio_version} | tojson }}",
+        )
+        sensor(
+            "bridge_firmware",
+            "Bridge firmware",
+            "{{ value_json.bridge_firmware }}",
+            icon="mdi:chip",
+            entity_category="diagnostic",
+            json_attributes_topic=st,
+            json_attributes_template="{{ {'version': value_json.bridge_version, 'partition': value_json.bridge_partition} | tojson }}",
+        )
+        sensor("channel", "Zigbee channel", "{{ value_json.channel }}", icon="mdi:radio-tower", entity_category="diagnostic")
 
     def publish_sniffer(self, state: dict, problems: list[dict]) -> None:
         self._publish(f"{BASE}/sniffer", state)
@@ -275,33 +370,91 @@ class HomeAssistant:
         """A second (third...) sniffer: its own HA device with its link and firmware."""
         if not (self.client and self.connected):
             return
-        dev = {"identifiers": [f"{BASE}_{sid}"], "name": f"Zigbee Sniffer {name}", "manufacturer": "Zigbee Sniffer",
-               "model": "ESP32-C6 radio + ESP32-S3 bridge", "sw_version": self.version, "via_device": BASE}
+        dev = {
+            "identifiers": [f"{BASE}_{sid}"],
+            "name": f"Zigbee Sniffer {name}",
+            "manufacturer": "Zigbee Sniffer",
+            "model": "ESP32-C6 radio + ESP32-S3 bridge",
+            "sw_version": self.version,
+            "via_device": BASE,
+        }
         st = f"{BASE}/sniffer/{sid}"
 
         def sensor(oid, label, template, **extra):
-            self._announce("sensor", f"{sid}_{oid}", {"name": label, "unique_id": f"{BASE}_{sid}_{oid}",
-                                                      "state_topic": st, "value_template": template, "device": dev, **extra})
+            self._announce(
+                "sensor",
+                f"{sid}_{oid}",
+                {"name": label, "unique_id": f"{BASE}_{sid}_{oid}", "state_topic": st, "value_template": template, "device": dev, **extra},
+            )
 
-        self._announce("binary_sensor", f"{sid}_connected", {
-            "name": "Connected", "unique_id": f"{BASE}_{sid}_connected", "state_topic": st, "device": dev,
-            "device_class": "connectivity", "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}"})
-        self._announce("binary_sensor", f"{sid}_radio_link", {
-            "name": "Radio link problem", "unique_id": f"{BASE}_{sid}_radio_link", "state_topic": st, "device": dev,
-            "device_class": "problem", "entity_category": "diagnostic",
-            "value_template": "{{ 'OFF' if value_json.radio_link else 'ON' }}"})
-        sensor("wifi_signal", "Bridge Wi-Fi signal", "{{ value_json.wifi_rssi }}", unit_of_measurement="dBm",
-               device_class="signal_strength", state_class="measurement", entity_category="diagnostic")
-        sensor("disconnects", "Bridge disconnects (24 h)", "{{ value_json.disconnects_24h }}",
-               state_class="measurement", icon="mdi:wifi-off", entity_category="diagnostic")
-        sensor("buffered_frames", "Frames delivered late", "{{ value_json.buffered_frames }}",
-               state_class="total_increasing", icon="mdi:tray-full", entity_category="diagnostic")
-        sensor("radio_firmware", "Radio firmware", "{{ value_json.radio_firmware }}", icon="mdi:chip",
-               entity_category="diagnostic", json_attributes_topic=st,
-               json_attributes_template="{{ {'version': value_json.radio_version} | tojson }}")
-        sensor("bridge_firmware", "Bridge firmware", "{{ value_json.bridge_firmware }}", icon="mdi:chip",
-               entity_category="diagnostic", json_attributes_topic=st,
-               json_attributes_template="{{ {'version': value_json.bridge_version, 'partition': value_json.bridge_partition} | tojson }}")
+        self._announce(
+            "binary_sensor",
+            f"{sid}_connected",
+            {
+                "name": "Connected",
+                "unique_id": f"{BASE}_{sid}_connected",
+                "state_topic": st,
+                "device": dev,
+                "device_class": "connectivity",
+                "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}",
+            },
+        )
+        self._announce(
+            "binary_sensor",
+            f"{sid}_radio_link",
+            {
+                "name": "Radio link problem",
+                "unique_id": f"{BASE}_{sid}_radio_link",
+                "state_topic": st,
+                "device": dev,
+                "device_class": "problem",
+                "entity_category": "diagnostic",
+                "value_template": "{{ 'OFF' if value_json.radio_link else 'ON' }}",
+            },
+        )
+        sensor(
+            "wifi_signal",
+            "Bridge Wi-Fi signal",
+            "{{ value_json.wifi_rssi }}",
+            unit_of_measurement="dBm",
+            device_class="signal_strength",
+            state_class="measurement",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "disconnects",
+            "Bridge disconnects (24 h)",
+            "{{ value_json.disconnects_24h }}",
+            state_class="measurement",
+            icon="mdi:wifi-off",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "buffered_frames",
+            "Frames delivered late",
+            "{{ value_json.buffered_frames }}",
+            state_class="total_increasing",
+            icon="mdi:tray-full",
+            entity_category="diagnostic",
+        )
+        sensor(
+            "radio_firmware",
+            "Radio firmware",
+            "{{ value_json.radio_firmware }}",
+            icon="mdi:chip",
+            entity_category="diagnostic",
+            json_attributes_topic=st,
+            json_attributes_template="{{ {'version': value_json.radio_version} | tojson }}",
+        )
+        sensor(
+            "bridge_firmware",
+            "Bridge firmware",
+            "{{ value_json.bridge_firmware }}",
+            icon="mdi:chip",
+            entity_category="diagnostic",
+            json_attributes_topic=st,
+            json_attributes_template="{{ {'version': value_json.bridge_version, 'partition': value_json.bridge_partition} | tojson }}",
+        )
         self._publish(st, state)
 
     # ------------------------------------------------------------ each Zigbee device's health
@@ -346,20 +499,35 @@ class HomeAssistant:
             if not ieee or not d.get("known") or d.get("type") == "Coordinator":
                 continue
             topic = f"{BASE}/device/{ieee}"
-            self._announce("sensor", f"{ieee}_health", {
-                "name": "Zigbee health", "unique_id": f"{BASE}_{ieee}_health", "state_topic": topic,
-                "value_template": "{{ value_json.state }}", "json_attributes_topic": topic,
-                "json_attributes_template": "{{ value_json.attributes | tojson }}", "icon": "mdi:zigbee",
-                "device_class": "enum", "options": ["ok", "note", "warning", "problem", "not heard"],
-                "entity_category": "diagnostic", "device": {"identifiers": [f"zigbee2mqtt_{ieee}"]},
-            })
+            self._announce(
+                "sensor",
+                f"{ieee}_health",
+                {
+                    "name": "Zigbee health",
+                    "unique_id": f"{BASE}_{ieee}_health",
+                    "state_topic": topic,
+                    "value_template": "{{ value_json.state }}",
+                    "json_attributes_topic": topic,
+                    "json_attributes_template": "{{ value_json.attributes | tojson }}",
+                    "icon": "mdi:zigbee",
+                    "device_class": "enum",
+                    "options": ["ok", "note", "warning", "problem", "not heard"],
+                    "entity_category": "diagnostic",
+                    "device": {"identifiers": [f"zigbee2mqtt_{ieee}"]},
+                },
+            )
             heard = bool(d["tx"] or d["msgs"])
             state = HEALTH[d["sev"]] if heard or d["sev"] >= 2 else "not heard"
             attrs = {
-                "findings": [f["text"] for f in d["flags"]], "short_address": d["addr"],
-                "signal_at_sniffer": d["rssi_avg"], "heard_best_by": d.get("rssi_sniffer_name"),
-                "resent_pct": d["retry_pct"], "no_ack_pct": d["noack_pct"], "lost_pct": d.get("rx_lost_pct"),
-                "best_link_cost": (d.get("mesh") or {}).get("best"), "mesh_neighbours": (d.get("mesh") or {}).get("n"),
+                "findings": [f["text"] for f in d["flags"]],
+                "short_address": d["addr"],
+                "signal_at_sniffer": d["rssi_avg"],
+                "heard_best_by": d.get("rssi_sniffer_name"),
+                "resent_pct": d["retry_pct"],
+                "no_ack_pct": d["noack_pct"],
+                "lost_pct": d.get("rx_lost_pct"),
+                "best_link_cost": (d.get("mesh") or {}).get("best"),
+                "mesh_neighbours": (d.get("mesh") or {}).get("n"),
                 "next_hop": (d.get("via") or {}).get("name") or (d.get("via") or {}).get("addr"),
                 "messages_last_hour": d["msgs"],
                 "last_heard": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(d["last_seen"])) if d["last_seen"] else None,
@@ -387,7 +555,7 @@ class HomeAssistant:
             e, name_of = await self._event_q.get()
             try:
                 await self._fire(e, name_of)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 log.exception("Firing %s failed", EVENT_TYPE)
 
     async def fire_events(self, events: list[dict], name_of) -> None:
@@ -405,15 +573,19 @@ class HomeAssistant:
         if len(self._recent_events) > 5000:
             self._recent_events = {k: t for k, t in self._recent_events.items() if now - t < 60}
         device = e.get("name") or (name_of(e["addr"]) if e["addr"] not in ("sniffer", "network") else None) or e["addr"]
-        data = {"kind": e["kind"], "device": device, "address": e["addr"],
-                "ieee": e.get("ieee", ""), "detail": e.get("detail", ""),
-                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(e["ts"]))}
+        data = {
+            "kind": e["kind"],
+            "device": device,
+            "address": e["addr"],
+            "ieee": e.get("ieee", ""),
+            "detail": e.get("detail", ""),
+            "time": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(e["ts"])),
+        }
         try:
-            async with self._http().post(f"http://supervisor/core/api/events/{EVENT_TYPE}", json=data,
-                                         timeout=aiohttp.ClientTimeout(total=10)) as r:
+            async with self._http().post(f"http://supervisor/core/api/events/{EVENT_TYPE}", json=data, timeout=aiohttp.ClientTimeout(total=10)) as r:
                 if r.status >= 300:
                     log.warning("Firing %s failed: HTTP %s", EVENT_TYPE, r.status)
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+        except (TimeoutError, aiohttp.ClientError) as err:
             log.warning("Firing %s failed: %s", EVENT_TYPE, err)
 
     # ------------------------------------------------------------ Zigbee2MQTT
@@ -422,6 +594,5 @@ class HomeAssistant:
         """Ask Zigbee2MQTT to read the device's ZCL version (Basic cluster): a harmless round trip."""
         if not (self.client and self.connected):
             return False
-        self.client.publish(f"{base_topic}/{friendly_name}/set",
-                            json.dumps({"read": {"cluster": "genBasic", "attributes": ["zclVersion"]}}), qos=1)
+        self.client.publish(f"{base_topic}/{friendly_name}/set", json.dumps({"read": {"cluster": "genBasic", "attributes": ["zclVersion"]}}), qos=1)
         return True

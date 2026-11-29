@@ -48,8 +48,7 @@ def start(base: Path, store) -> dict[str, float]:
         store.forget(sorted(hours.items()))
         req["forgotten"] = True
         path.write_text(json.dumps(req))  # a restart half-way mustn't take the new counts out again
-        log.info("Counting %d capture files into the history again%s", len(hours),
-                 f" ({req['reason']})" if req.get("reason") else "")
+        log.info("Counting %d capture files into the history again%s", len(hours), f" ({req['reason']})" if req.get("reason") else "")
     return hours
 
 

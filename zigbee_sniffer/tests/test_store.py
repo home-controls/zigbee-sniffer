@@ -1,7 +1,6 @@
 import sqlite3
 
 import pytest
-
 from analysis import Batch
 from store import Store
 
@@ -39,10 +38,15 @@ def test_write_is_additive(store):
 def test_event_counts_route_errors_in_distinct_minutes(store):
     b = Batch()
     b.events = [
-        ev(M + 1, "network_status", "0x3c4d", "0x1a2b"), ev(M + 5, "network_status", "0x3c4d", "0x1a2b"),
-        ev(M + 30, "network_status", "0x3c4d", "0x1a2b"), ev(M + 61, "network_status", "0x3c4d", "0x1a2b"),
-        ev(M + 2, "route_failure_up", "0x1a2b", "0x3c4d"), ev(M + 50, "route_failure_up", "0x1a2b", "0x3c4d"),
-        ev(M + 3, "leave", "0x3c4d"), ev(M + 4, "leave", "0x3c4d"), ev(M + 70, "leave", "0x3c4d"),
+        ev(M + 1, "network_status", "0x3c4d", "0x1a2b"),
+        ev(M + 5, "network_status", "0x3c4d", "0x1a2b"),
+        ev(M + 30, "network_status", "0x3c4d", "0x1a2b"),
+        ev(M + 61, "network_status", "0x3c4d", "0x1a2b"),
+        ev(M + 2, "route_failure_up", "0x1a2b", "0x3c4d"),
+        ev(M + 50, "route_failure_up", "0x1a2b", "0x3c4d"),
+        ev(M + 3, "leave", "0x3c4d"),
+        ev(M + 4, "leave", "0x3c4d"),
+        ev(M + 70, "leave", "0x3c4d"),
         ev(M + 6, "sniffer_disconnected", "sniffer", "main"),
     ]
     store.write(b)
@@ -77,7 +81,12 @@ def test_rename_file_moves_offsets_and_event_links(store):
     store.rename_file("2026-11-01/zigbee_2026-11-01_07.pcap", "2026-11-01/zigbee_2026-11-01_00.pcap")
     assert store.file("2026-11-01/zigbee_2026-11-01_07.pcap") is None
     assert store.file("2026-11-01/zigbee_2026-11-01_00.pcap") == {
-        "rel": "2026-11-01/zigbee_2026-11-01_00.pcap", "offset": 5000, "frames": 50, "ev_offset": 3000, "ev_frames": 30}
+        "rel": "2026-11-01/zigbee_2026-11-01_00.pcap",
+        "offset": 5000,
+        "frames": 50,
+        "ev_offset": 3000,
+        "ev_frames": 30,
+    }
     assert store.events(M - 1, "0x1111")[0]["file"] == "2026-11-01/zigbee_2026-11-01_00.pcap"
     store.rename_file("no/such.pcap", "x.pcap")  # unknown: nothing happens
     assert store.file("x.pcap") is None
@@ -152,8 +161,15 @@ def test_old_seen_table_gets_msg_ts(tmp_path):
 
 def test_write_decoded_marks_progress_and_adds_ota(store):
     store.set_file("f.pcap", offset=9000, frames=90)
-    store.write_decoded("f.pcap", 4000, 40, [ev(M, "ota_start", "0x5555")], {(M, "0x5555", "link_status"): 3},
-                        {(M - M % 3600, "0x1111", "0x2222"): [1, 2, 3, M + 1.0, 2, 3]}, {(M, "0x5555"): [10, 640, 307200]})
+    store.write_decoded(
+        "f.pcap",
+        4000,
+        40,
+        [ev(M, "ota_start", "0x5555")],
+        {(M, "0x5555", "link_status"): 3},
+        {(M - M % 3600, "0x1111", "0x2222"): [1, 2, 3, M + 1.0, 2, 3]},
+        {(M, "0x5555"): [10, 640, 307200]},
+    )
     store.write_decoded("f.pcap", 6000, 60, [], {}, {}, {(M, "0x5555"): [5, 960, 0], (M + 60, "0x5555"): [4, 1216, 0]})
     rec = store.file("f.pcap")
     assert (rec["offset"], rec["frames"], rec["ev_offset"], rec["ev_frames"]) == (9000, 90, 6000, 60)

@@ -66,26 +66,48 @@ def ieee_of(addr: int) -> str:
 
 def write_z2m(z2m: Path) -> None:
     z2m.mkdir(parents=True, exist_ok=True)
-    lines = ["homeassistant: true", "advanced:", "  pan_id: 34092", "  channel: 25",
-             "  network_key: [1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13]", "devices:"]
+    lines = [
+        "homeassistant: true",
+        "advanced:",
+        "  pan_id: 34092",
+        "  channel: 25",
+        "  network_key: [1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13]",
+        "devices:",
+    ]
     db = []
     for i, (addr, name, kind, *_rest) in enumerate([*DEVS, *[(a, n, k) for a, n, k in NOT_HEARD]]):
         ieee = "0x" + ieee_of(addr)
         if kind != C:
             lines += [f"  '{ieee}':", f"    friendly_name: {json.dumps(name)}"]
-        db.append(json.dumps({"id": i + 1, "type": kind, "ieeeAddr": ieee, "nwkAddr": addr,
-                              "manufName": "Control4" if kind == R else ("Texas Instruments" if kind == C else "Aqara"),
-                              "modelId": "C4-DIM1-Z" if kind == R else ("CC2652" if kind == C else "MCCGQ11LM"),
-                              "powerSource": "Battery" if kind == E else "Mains (single phase)"}))
+        db.append(
+            json.dumps(
+                {
+                    "id": i + 1,
+                    "type": kind,
+                    "ieeeAddr": ieee,
+                    "nwkAddr": addr,
+                    "manufName": "Control4" if kind == R else ("Texas Instruments" if kind == C else "Aqara"),
+                    "modelId": "C4-DIM1-Z" if kind == R else ("CC2652" if kind == C else "MCCGQ11LM"),
+                    "powerSource": "Battery" if kind == E else "Mains (single phase)",
+                }
+            )
+        )
     (z2m / "configuration.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (z2m / "database.db").write_text("\n".join(db) + "\n", encoding="utf-8")
     # Zigbee2MQTT's device state with firmware status (state.json): every router up to date, but two
     # with a newer image available
     routers = [a for a, _n, k, *_r in DEVS if k == R]
-    state = {"0x" + ieee_of(a): {"update": {"state": "available" if i < 2 else "idle", "installed_version": 0x01002A00,
-                                            "latest_version": 0x01002B00 if i < 2 else 0x01002A00,
-                                            "latest_release_notes": "Version: 43.0" if i < 2 else None}}
-             for i, a in enumerate(routers)}
+    state = {
+        "0x" + ieee_of(a): {
+            "update": {
+                "state": "available" if i < 2 else "idle",
+                "installed_version": 0x01002A00,
+                "latest_version": 0x01002B00 if i < 2 else 0x01002A00,
+                "latest_release_notes": "Version: 43.0" if i < 2 else None,
+            }
+        }
+        for i, a in enumerate(routers)
+    }
     (z2m / "state.json").write_text(json.dumps(state), encoding="utf-8")
 
 
@@ -300,8 +322,7 @@ async def serve(args, net: Net) -> None:
         if time.time() < state["down_until"]:
             writer.close()
             return
-        writer.write(proto.encode(proto.T_HELLO, json.dumps(
-            {"bridge": "sim-0.3", "bridge_us": bus(time.time()), "backlog_bytes": len(buffer) * 50}).encode()))
+        writer.write(proto.encode(proto.T_HELLO, json.dumps({"bridge": "sim-0.3", "bridge_us": bus(time.time()), "backlog_bytes": len(buffer) * 50}).encode()))
         clients[writer] = "pending"
         dec, mode, deadline = proto.Decoder(), "plain", loop.time() + 3
         try:
@@ -312,7 +333,7 @@ async def serve(args, net: Net) -> None:
                 for t, pl in dec.feed(data):
                     if t == 0x12 and len(pl) >= 4 and struct.unpack("<I", pl[:4])[0] & 1:
                         mode = "at"
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
         if mode == "at":
             for fr in buffer:
@@ -330,8 +351,14 @@ async def serve(args, net: Net) -> None:
         finally:
             clients.pop(writer, None)
 
-    fw = {"radio": "0.2.1", "radio_firmware": "rolled_back", "bridge": "0.3.5+devkitc", "bridge_firmware": "confirmed",
-          "last_update": "none since boot", "radio_updating": False}
+    fw = {
+        "radio": "0.2.1",
+        "radio_firmware": "rolled_back",
+        "bridge": "0.3.5+devkitc",
+        "bridge_firmware": "confirmed",
+        "last_update": "none since boot",
+        "radio_updating": False,
+    }
 
     async def http(reader, writer):
         try:
@@ -345,12 +372,27 @@ async def serve(args, net: Net) -> None:
         body = await reader.readexactly(int(hdr.get("content-length", 0) or 0))
         status, text, ctype = 200, "", "application/json"
         if method == "GET" and path == "/":
-            text = json.dumps({**fw, "bridge_partition": "ota_1", "radio_link": True, "wifi_rssi": -58,
-                               "wifi_channel": 11, "wifi_ap": "22:0b:8b:32:a4:79", "uptime_s": int(time.monotonic() - start_mono),
-                               "ha_connected": bool(clients), "client": "buffered" if any(m == "at" for m in clients.values()) else "none",
-                               "psram_bytes": 8388608, "buffer_bytes": 6291456, "backlog_bytes": len(buffer) * 50,
-                               "buffer_full_drops": 0, "live_only_skips": state["dropped"], "uart_frames": state["radio_frames"],
-                               "uart_crc_errors": 1, "updates": True})
+            text = json.dumps(
+                {
+                    **fw,
+                    "bridge_partition": "ota_1",
+                    "radio_link": True,
+                    "wifi_rssi": -58,
+                    "wifi_channel": 11,
+                    "wifi_ap": "22:0b:8b:32:a4:79",
+                    "uptime_s": int(time.monotonic() - start_mono),
+                    "ha_connected": bool(clients),
+                    "client": "buffered" if any(m == "at" for m in clients.values()) else "none",
+                    "psram_bytes": 8388608,
+                    "buffer_bytes": 6291456,
+                    "backlog_bytes": len(buffer) * 50,
+                    "buffer_full_drops": 0,
+                    "live_only_skips": state["dropped"],
+                    "uart_frames": state["radio_frames"],
+                    "uart_crc_errors": 1,
+                    "updates": True,
+                }
+            )
         elif method == "POST" and path in ("/update/radio", "/update/bridge"):
             target = path.rsplit("/", 1)[1]
             ctype = "text/plain"
@@ -417,9 +459,19 @@ def main() -> None:
     write_z2m(args.root / "z2m")
     data = args.root / "data"
     data.mkdir(parents=True, exist_ok=True)
-    (data / "options.json").write_text(json.dumps({
-        "sniffer_host": "127.0.0.1", "sniffer_port": args.port, "channel": 25, "retention_days": 7,
-        "max_storage_mb": 2000, "decode": True, "update_token": "devtoken"}))
+    (data / "options.json").write_text(
+        json.dumps(
+            {
+                "sniffer_host": "127.0.0.1",
+                "sniffer_port": args.port,
+                "channel": 25,
+                "retention_days": 7,
+                "max_storage_mb": 2000,
+                "decode": True,
+                "update_token": "devtoken",
+            }
+        )
+    )
     now = time.time()
     net = Net(now - args.backfill * 3600)
     if args.backfill:

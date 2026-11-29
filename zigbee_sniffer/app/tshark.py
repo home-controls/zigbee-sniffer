@@ -23,27 +23,73 @@ import pcap
 log = logging.getLogger("tshark")
 
 NWK_STATUS = {
-    0x00: "no route available", 0x01: "tree link failure", 0x02: "link failure", 0x03: "low battery",
-    0x04: "no routing capacity", 0x05: "no indirect capacity", 0x06: "indirect transaction expired",
-    0x07: "target device unavailable", 0x08: "target address unallocated", 0x09: "parent link failure",
-    0x0A: "validate route", 0x0B: "source route failure", 0x0C: "many-to-one route failure",
-    0x0D: "address conflict", 0x0E: "verify addresses", 0x0F: "PAN ID update", 0x10: "network address update",
-    0x11: "bad frame counter", 0x12: "bad key sequence number",
+    0x00: "no route available",
+    0x01: "tree link failure",
+    0x02: "link failure",
+    0x03: "low battery",
+    0x04: "no routing capacity",
+    0x05: "no indirect capacity",
+    0x06: "indirect transaction expired",
+    0x07: "target device unavailable",
+    0x08: "target address unallocated",
+    0x09: "parent link failure",
+    0x0A: "validate route",
+    0x0B: "source route failure",
+    0x0C: "many-to-one route failure",
+    0x0D: "address conflict",
+    0x0E: "verify addresses",
+    0x0F: "PAN ID update",
+    0x10: "network address update",
+    0x11: "bad frame counter",
+    0x12: "bad key sequence number",
 }
 # NWK command id -> counter name in the history
-CMD_NAMES = {1: "route_request", 2: "route_reply", 3: "network_status", 4: "leave", 5: "route_record",
-             6: "rejoin_request", 7: "rejoin_response", 8: "link_status", 9: "network_report",
-             10: "network_update", 11: "ed_timeout_request", 12: "ed_timeout_response"}
+CMD_NAMES = {
+    1: "route_request",
+    2: "route_reply",
+    3: "network_status",
+    4: "leave",
+    5: "route_record",
+    6: "rejoin_request",
+    7: "rejoin_response",
+    8: "link_status",
+    9: "network_report",
+    10: "network_update",
+    11: "ed_timeout_request",
+    12: "ed_timeout_response",
+}
 
 EVENT_FIELDS = [
-    "frame.number", "frame.time_epoch", "wpan.src16", "zbee_nwk.src", "zbee_nwk.dst", "zbee_nwk.seqno",
-    "zbee_nwk.src64", "zbee_nwk.cmd.id", "zbee_nwk.cmd.status", "zbee_nwk.cmd.addr", "zbee_nwk.cmd.route.dest",
-    "zbee_nwk.cmd.route.opts.many2one", "zbee_nwk.cmd.leave.rejoin", "zbee_nwk.cmd.leave.request",
-    "zbee_nwk.cmd.rejoin_status", "zbee_nwk.cmd.link.address", "zbee_nwk.cmd.link.incoming_cost",
-    "zbee_nwk.cmd.link.outgoing_cost", "zbee_aps.zdp_cluster", "zbee_zdp.nwk_addr", "zbee_zdp.ext_addr",
-    "zbee_aps.cluster", "zbee_zcl_general.ota.cmd.srv_rx.id", "zbee_zcl_general.ota.cmd.srv_tx.id",
-    "zbee_zcl_general.ota.status", "zbee_zcl_general.ota.file.offset", "zbee_zcl_general.ota.image.size",
-    "zbee_zcl_general.ota.data_size", "zbee_zcl_general.ota.file.version", "_ws.col.info",
+    "frame.number",
+    "frame.time_epoch",
+    "wpan.src16",
+    "zbee_nwk.src",
+    "zbee_nwk.dst",
+    "zbee_nwk.seqno",
+    "zbee_nwk.src64",
+    "zbee_nwk.cmd.id",
+    "zbee_nwk.cmd.status",
+    "zbee_nwk.cmd.addr",
+    "zbee_nwk.cmd.route.dest",
+    "zbee_nwk.cmd.route.opts.many2one",
+    "zbee_nwk.cmd.leave.rejoin",
+    "zbee_nwk.cmd.leave.request",
+    "zbee_nwk.cmd.rejoin_status",
+    "zbee_nwk.cmd.link.address",
+    "zbee_nwk.cmd.link.incoming_cost",
+    "zbee_nwk.cmd.link.outgoing_cost",
+    "zbee_aps.zdp_cluster",
+    "zbee_zdp.nwk_addr",
+    "zbee_zdp.ext_addr",
+    "zbee_aps.cluster",
+    "zbee_zcl_general.ota.cmd.srv_rx.id",
+    "zbee_zcl_general.ota.cmd.srv_tx.id",
+    "zbee_zcl_general.ota.status",
+    "zbee_zcl_general.ota.file.offset",
+    "zbee_zcl_general.ota.image.size",
+    "zbee_zcl_general.ota.data_size",
+    "zbee_zcl_general.ota.file.version",
+    "_ws.col.info",
 ]
 _INFO_ALIASES = {"_ws.col.info": "_ws.col.Info", "_ws.col.protocol": "_ws.col.Protocol"}
 DEDUP_S = 30.0
@@ -56,9 +102,18 @@ def fw_version(raw) -> str:
     if not v:
         return ""
     return ".".join(str((v >> s) & 0xFF) for s in (24, 16, 8, 0))
+
+
 OTA_CLUSTER = 0x0019
-OTA_STATUS = {0x00: "success", 0x95: "aborted", 0x96: "invalid image", 0x98: "no image available",
-              0x99: "more of the image needed", 0x80: "malformed command", 0x7E: "not authorized"}
+OTA_STATUS = {
+    0x00: "success",
+    0x95: "aborted",
+    0x96: "invalid image",
+    0x98: "no image available",
+    0x99: "more of the image needed",
+    0x80: "malformed command",
+    0x7E: "not authorized",
+}
 
 # tshark prints the key it decrypted a frame with ("[Key: ...]", "[Key Label: ...]") and the key a
 # Transport Key command carries. None of that may leave the app (DOCS: the key is never shown).
@@ -66,8 +121,13 @@ _REDACT = [
     (re.compile(r"(\[Key: )[^\]\n]*(\])"), r"\1hidden\2"),
     (re.compile(r"(\[Key Label: )[^\]\n]*(\])"), r"\1hidden\2"),
     (re.compile(r"^(\s*Key: )(?:[0-9a-fA-F]{2}[:\s]?){16}\s*$", re.M), r"\1hidden"),
-    (re.compile(r'("(?:zbee\.sec\.key|zbee\.sec\.decryption_key|zbee_aps\.cmd\.key)(?:_raw)?"\s*:\s*)'
-                r'(\[[^\]]*\]|"[^"]*")'), r'\1"hidden"'),
+    (
+        re.compile(
+            r'("(?:zbee\.sec\.key|zbee\.sec\.decryption_key|zbee_aps\.cmd\.key)(?:_raw)?"\s*:\s*)'
+            r'(\[[^\]]*\]|"[^"]*")'
+        ),
+        r'\1"hidden"',
+    ),
 ]
 _DECRYPTED_HEX = re.compile(r"^Decrypted .*\(\d+ bytes?\):\s*$")
 _HEX_LINE = re.compile(r"^[0-9a-f]{4}\s")
@@ -143,8 +203,8 @@ class Tshark:
     async def _spawn(self, args: list[str], stderr) -> asyncio.subprocess.Process | None:
         try:
             return await asyncio.create_subprocess_exec(
-                self.binary, *args, stdout=asyncio.subprocess.PIPE, stderr=stderr,
-                env=dict(os.environ, HOME=str(self.home)))
+                self.binary, *args, stdout=asyncio.subprocess.PIPE, stderr=stderr, env=dict(os.environ, HOME=str(self.home))
+            )
         except OSError as e:  # no tshark binary (or it can't run): the pages say so instead of failing
             self.last_error = f"can't run {self.binary}: {e}"
             log.warning(self.last_error)
@@ -157,7 +217,7 @@ class Tshark:
                 return -2, "", self.last_error
             try:
                 out, err = await asyncio.wait_for(proc.communicate(), timeout)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 proc.kill()
                 await proc.wait()
                 return -1, "", "timed out"
@@ -165,15 +225,15 @@ class Tshark:
                 self.last_error = ""
             return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
-    async def fields(self, path: Path, fields: list[str], dfilter: str = "", occurrence: str = "a",
-                     background: bool = False, timeout: float = 300) -> list[dict] | None:
+    async def fields(
+        self, path: Path, fields: list[str], dfilter: str = "", occurrence: str = "a", background: bool = False, timeout: float = 300
+    ) -> list[dict] | None:
         """One dict per frame with the fields tshark knows (unknown ones are dropped and remembered).
         None when tshark failed (timed out, crashed, missing): the caller must not take that as
         "no frames"."""
         for _ in range(3):
             use = [f for f in fields if f not in self.bad_fields]
-            args = ["-n", "-r", str(path), "-T", "fields", "-E", "separator=/t", "-E", f"occurrence={occurrence}",
-                    "-E", "aggregator=,", "-E", "quote=n"]
+            args = ["-n", "-r", str(path), "-T", "fields", "-E", "separator=/t", "-E", f"occurrence={occurrence}", "-E", "aggregator=,", "-E", "quote=n"]
             if dfilter:
                 args += ["-Y", dfilter]
             for f in use:
@@ -259,15 +319,13 @@ class Tshark:
                 rec[2] = size
             if once(ndst, "offer"):
                 ver = fw_version(r.get("zbee_zcl_general.ota.file.version", ""))
-                event("ota_offer", ndst, nsrc, "", "offered firmware" + (f" {ver}" if ver else "")
-                      + (f" ({size // 1024} KB)" if size else ""))
+                event("ota_offer", ndst, nsrc, "", "offered firmware" + (f" {ver}" if ver else "") + (f" ({size // 1024} KB)" if size else ""))
         elif rx == 0x06:  # Upgrade End Request: the device finished (or gave up on) the download
             if not self._first(nsrc, seq, "ota_end", ts):
                 return
             if status == 0:
                 ver = fw_version(r.get("zbee_zcl_general.ota.file.version", ""))
-                event("ota_done", nsrc, ndst, "", "firmware" + (f" {ver}" if ver else "")
-                      + " downloaded; the device installs it and restarts")
+                event("ota_done", nsrc, ndst, "", "firmware" + (f" {ver}" if ver else "") + " downloaded; the device installs it and restarts")
             else:
                 text = OTA_STATUS.get(status, f"status 0x{status:02x}" if status is not None else "no status")
                 event("ota_failed", nsrc, ndst, "", f"firmware download ended: {text}")
@@ -296,16 +354,14 @@ class Tshark:
             minute = int(ts // 60) * 60
 
             def event(kind, addr, other="", ieee="", detail=""):
-                events.append({"ts": ts, "kind": kind, "addr": addr, "other": other, "ieee": ieee,
-                               "detail": detail or info, "file": rel, "n": n})
+                events.append({"ts": ts, "kind": kind, "addr": addr, "other": other, "ieee": ieee, "detail": detail or info, "file": rel, "n": n})
 
             if cmd is None:
                 if _int(r.get("zbee_aps.cluster", "")) == OTA_CLUSTER:
                     self._ota(r, ts, nsrc, ndst, seq, event, ota)
                 elif _int(r.get("zbee_aps.zdp_cluster", "")) == 0x0013 and self._first(nsrc, seq, "announce", ts):
                     addr = _short(r.get("zbee_zdp.nwk_addr", "")) or nsrc
-                    event("announce", addr, "", _eui(r.get("zbee_zdp.ext_addr", "")),
-                          "announced itself (joined, rejoined or power-cycled)")
+                    event("announce", addr, "", _eui(r.get("zbee_zdp.ext_addr", "")), "announced itself (joined, rejoined or power-cycled)")
                 continue
             if cmd == 8:  # Link Status: one per router every 15 s, never relayed
                 hour = int(ts // 3600) * 3600
@@ -342,13 +398,17 @@ class Tshark:
                 if code == 0x0C:
                     # Many-to-one route failure: the reporter couldn't pass a frame from `target` up toward
                     # the concentrator (the coordinator). The trouble is the reporter's uplink, not `target`.
-                    event("route_failure_up", nsrc, target, "",
-                          f"couldn't forward {target or 'a device'}'s traffic toward the coordinator (many-to-one route failure)")
+                    event(
+                        "route_failure_up",
+                        nsrc,
+                        target,
+                        "",
+                        f"couldn't forward {target or 'a device'}'s traffic toward the coordinator (many-to-one route failure)",
+                    )
                 elif code == 0x0D:
                     event("address_conflict", target or ndst, nsrc, "", f"address conflict (reported by {nsrc})")
                 elif code == 0x11:
-                    event("bad_frame_counter", target or ndst, nsrc, "",
-                          f"sent a frame with a stale security frame counter (reported by {nsrc})")
+                    event("bad_frame_counter", target or ndst, nsrc, "", f"sent a frame with a stale security frame counter (reported by {nsrc})")
                 else:
                     event("network_status", target or ndst, nsrc, "", f"{text} (reported by {nsrc})")
             elif cmd == 4:
@@ -356,8 +416,7 @@ class Tshark:
                     event("leave", ndst, nsrc, "", f"was told to leave by {nsrc}")
                 else:
                     rejoin = _bool(r.get("zbee_nwk.cmd.leave.rejoin", ""))
-                    event("leave", nsrc, "", _eui(r.get("zbee_nwk.src64", "")),
-                          "left the network" + (" (will rejoin)" if rejoin else ""))
+                    event("leave", nsrc, "", _eui(r.get("zbee_nwk.src64", "")), "left the network" + (" (will rejoin)" if rejoin else ""))
             elif cmd == 6:
                 event("rejoin", nsrc, ndst, _eui(r.get("zbee_nwk.src64", "")), f"asked {ndst} to rejoin")
             elif cmd == 7:

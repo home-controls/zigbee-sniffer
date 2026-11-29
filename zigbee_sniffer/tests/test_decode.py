@@ -1,10 +1,9 @@
 import asyncio
 
-import pytest
-
 import decode
 import names as names_mod
 import pcap
+import pytest
 from zbs_helpers import PAN, ack, mac_data, nwk
 
 T = 1_800_000_000.0

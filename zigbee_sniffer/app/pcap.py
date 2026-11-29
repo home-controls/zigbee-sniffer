@@ -287,8 +287,7 @@ def rename_to_local_time(base: Path) -> list[tuple[str, str, int | None]]:
             aside.unlink()
         else:
             aside.replace(target)
-        moved.append((str(original.relative_to(base)).replace("\\", "/"),
-                      str(target.relative_to(base)).replace("\\", "/"), appended_at))
+        moved.append((str(original.relative_to(base)).replace("\\", "/"), str(target.relative_to(base)).replace("\\", "/"), appended_at))
     for d in base.iterdir():
         if d.is_dir() and not d.name.startswith(".") and not any(d.iterdir()):
             shutil.rmtree(d, ignore_errors=True)
@@ -379,8 +378,9 @@ class RotatingPcap:
         f = self._side.pop(path, None)
         if f:
             f.close()
-        keep = [ln for ln in side.read_text(encoding="ascii", errors="replace").splitlines()
-                if ln.split(" ", 1)[0].isdigit() and int(ln.split(" ", 1)[0]) <= frames]
+        keep = [
+            ln for ln in side.read_text(encoding="ascii", errors="replace").splitlines() if ln.split(" ", 1)[0].isdigit() and int(ln.split(" ", 1)[0]) <= frames
+        ]
         side.write_text("".join(ln + "\n" for ln in keep), encoding="ascii")
 
     def flush(self) -> None:

@@ -23,8 +23,7 @@ from tshark import Tshark
 
 log = logging.getLogger("decode")
 
-BROADCASTS = {"0xffff": "broadcast", "0xfffd": "broadcast (awake)", "0xfffc": "broadcast (routers)",
-              "0xfffb": "broadcast (low power routers)"}
+BROADCASTS = {"0xffff": "broadcast", "0xfffd": "broadcast (awake)", "0xfffc": "broadcast (routers)", "0xfffb": "broadcast (low power routers)"}
 MAX_FILES = 2
 # row tuple
 N, TS, RSSI, LQI, PAN, OURS, MTYPE, KIND, SEQ, RETRY, SRC, DST, NSRC, NDST, PROTO, INFO = range(16)
@@ -85,8 +84,26 @@ def _parse(packets: list, cols: list, first_n: int, st: _Decoded) -> list[tuple]
                 if st.recent.get(old) == old_ts:
                     del st.recent[old]
         col = cols[i] if i < len(cols) else ("", "")
-        rows.append((first_n + i, ts, rssi, lqi, pan, ours, m.get("type", ""), mac.kind(m), m.get("seq"), retry,
-                     src or "", dst or "", nwk.get("src") or "", nwk.get("dst") or "", col[0], col[1]))
+        rows.append(
+            (
+                first_n + i,
+                ts,
+                rssi,
+                lqi,
+                pan,
+                ours,
+                m.get("type", ""),
+                mac.kind(m),
+                m.get("seq"),
+                retry,
+                src or "",
+                dst or "",
+                nwk.get("src") or "",
+                nwk.get("dst") or "",
+                col[0],
+                col[1],
+            )
+        )
     return rows
 
 
@@ -134,23 +151,56 @@ async def decoded(path: Path, tshark: Tshark, our_pan: int | None) -> list[tuple
 def as_dict(r: tuple, names: Names) -> dict:
     ours = r[OURS]
     return {
-        "n": r[N], "ts": r[TS], "rssi": r[RSSI], "lqi": r[LQI], "pan": pan_text(r[PAN]), "ours": ours,
-        "mac_type": r[MTYPE], "kind": r[KIND], "seq": r[SEQ], "retry": r[RETRY],
-        "mac_src": label(r[SRC], names, ours), "mac_dst": label(r[DST], names, ours),
-        "nwk_src": label(r[NSRC], names, ours), "nwk_dst": label(r[NDST], names, ours),
-        "addrs": [a for a in (r[SRC], r[DST], r[NSRC], r[NDST]) if a], "proto": r[PROTO], "info": r[INFO],
+        "n": r[N],
+        "ts": r[TS],
+        "rssi": r[RSSI],
+        "lqi": r[LQI],
+        "pan": pan_text(r[PAN]),
+        "ours": ours,
+        "mac_type": r[MTYPE],
+        "kind": r[KIND],
+        "seq": r[SEQ],
+        "retry": r[RETRY],
+        "mac_src": label(r[SRC], names, ours),
+        "mac_dst": label(r[DST], names, ours),
+        "nwk_src": label(r[NSRC], names, ours),
+        "nwk_dst": label(r[NDST], names, ours),
+        "addrs": [a for a in (r[SRC], r[DST], r[NSRC], r[NDST]) if a],
+        "proto": r[PROTO],
+        "info": r[INFO],
     }
 
 
 def _text(r: tuple, names: Names) -> str:
     ours = r[OURS]
-    return " ".join((label(r[SRC], names, ours), label(r[DST], names, ours), label(r[NSRC], names, ours),
-                     label(r[NDST], names, ours), r[KIND], r[MTYPE], r[PROTO], r[INFO], pan_text(r[PAN]),
-                     str(r[SEQ]))).lower()
+    return " ".join(
+        (
+            label(r[SRC], names, ours),
+            label(r[DST], names, ours),
+            label(r[NSRC], names, ours),
+            label(r[NDST], names, ours),
+            r[KIND],
+            r[MTYPE],
+            r[PROTO],
+            r[INFO],
+            pan_text(r[PAN]),
+            str(r[SEQ]),
+        )
+    ).lower()
 
 
-def page(rows: list[tuple], names: Names, others: bool = False, addr: str = "", q: str = "", retries: bool = False,
-         around_n: int | None = None, at_ts: float | None = None, limit: int = 200, offset: int = 0) -> dict:
+def page(
+    rows: list[tuple],
+    names: Names,
+    others: bool = False,
+    addr: str = "",
+    q: str = "",
+    retries: bool = False,
+    around_n: int | None = None,
+    at_ts: float | None = None,
+    limit: int = 200,
+    offset: int = 0,
+) -> dict:
     """One page of a decoded file after the filters: the page that holds frame `around_n` or the
     first frame at or after `at_ts`, else the one at `offset`."""
     sel = rows if others else [r for r in rows if r[OURS]]
@@ -167,5 +217,9 @@ def page(rows: list[tuple], names: Names, others: bool = False, addr: str = "", 
         idx = next((i for i, r in enumerate(sel) if r[TS] >= at_ts), len(sel) - 1)
     if idx is not None:
         offset = max(0, (idx // limit) * limit)
-    return {"total": len(sel), "offset": offset, "rows": [as_dict(r, names) for r in sel[offset : offset + limit]],
-            "focus": sel[idx][N] if idx is not None and 0 <= idx < len(sel) else None}
+    return {
+        "total": len(sel),
+        "offset": offset,
+        "rows": [as_dict(r, names) for r in sel[offset : offset + limit]],
+        "focus": sel[idx][N] if idx is not None and 0 <= idx < len(sel) else None,
+    }

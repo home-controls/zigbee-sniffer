@@ -19,8 +19,7 @@ log = logging.getLogger("sniffer")
 LATE_S = 5.0  # a frame heard this much before it arrived came from the bridge's buffer
 OFFLINE_S = 120  # away this long, a sniffer counts as offline (an event for Home Assistant)
 CREEP = 50e-6  # the bridge clock's offset may grow this much per second (a bridge clock up to 50 ppm slow)
-HEALTH_FIELDS = ("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc",
-                 "heard", "solo", "total")
+HEALTH_FIELDS = ("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc", "heard", "solo", "total")
 # heard / solo / total: of our network's transmissions while this sniffer was connected (with several
 # sniffers), how many it heard, how many only it heard, and how many there were
 H_HEARD, H_SOLO, H_TOTAL = 9, 10, 11
@@ -91,8 +90,18 @@ class Sniffer:
         return r
 
     def event(self, kind: str, detail: str, ts: float | None = None) -> None:
-        self.events.append({"ts": ts or time.time(), "kind": kind, "addr": "sniffer", "other": self.id, "ieee": "",
-                            "detail": f"{self.name}: {detail}" if Sniffer.several else detail, "file": "", "n": 0})
+        self.events.append(
+            {
+                "ts": ts or time.time(),
+                "kind": kind,
+                "addr": "sniffer",
+                "other": self.id,
+                "ieee": "",
+                "detail": f"{self.name}: {detail}" if Sniffer.several else detail,
+                "file": "",
+                "n": 0,
+            }
+        )
 
     def take(self) -> tuple[dict, list]:
         rows = {(self.id, m): r for m, r in self.health.items()}
@@ -149,8 +158,7 @@ class Sniffer:
             self.offset0, self.offset_at = self.offset, now
             if seen < self.offset:
                 self.offset = seen
-            restarted = (self.anchor is not None and self.last_bridge_us is not None
-                         and self.anchor[0] < self.last_bridge_us - 1_000_000)
+            restarted = self.anchor is not None and self.last_bridge_us is not None and self.anchor[0] < self.last_bridge_us - 1_000_000
             if restarted:
                 # The bridge restarted: its clock started over, so the new pairing has nothing to do
                 # with the old one (the offset leaps by the old uptime, while frames' times stay right).
@@ -185,8 +193,7 @@ class Sniffer:
         frames, and pairing from a buffered frame's arrival would put every frame seconds late."""
         if self.offset is None and self.anchor is None:
             return
-        newest = max((proto.FRAME_AT_TIME.unpack_from(p)[0] for t, p in msgs
-                      if t == proto.T_FRAME_AT and len(p) > proto.FRAME_AT_TIME.size), default=None)
+        newest = max((proto.FRAME_AT_TIME.unpack_from(p)[0] for t, p in msgs if t == proto.T_FRAME_AT and len(p) > proto.FRAME_AT_TIME.size), default=None)
         if newest is not None:
             self.bridge_time(newest)
 
@@ -242,14 +249,20 @@ class Sniffer:
             self._frame(payload, None)
         elif msg_type == proto.T_RADIO_STATUS and len(payload) >= proto.RADIO_STATUS.size:
             up, frames, dropped, ch, a, b, c = proto.RADIO_STATUS.unpack_from(payload)
-            self.radio = {"uptime_s": up, "frames": frames, "dropped": dropped, "channel": ch,
-                          "version": f"{a}.{b}.{c}", "at": time.time()}
+            self.radio = {"uptime_s": up, "frames": frames, "dropped": dropped, "channel": ch, "version": f"{a}.{b}.{c}", "at": time.time()}
             self._drops("radio", dropped)
             self._board("radio", up, f"{a}.{b}.{c}")
         elif msg_type == proto.T_BRIDGE_STATUS and len(payload) >= proto.BRIDGE_STATUS.size:
             up, uf, crc, dropped, rssi, link = proto.BRIDGE_STATUS.unpack_from(payload)
-            self.bridge = {"uptime_s": up, "uart_frames": uf, "uart_crc_errors": crc, "tcp_dropped": dropped,
-                           "wifi_rssi": rssi, "radio_link_ok": bool(link), "at": time.time()}
+            self.bridge = {
+                "uptime_s": up,
+                "uart_frames": uf,
+                "uart_crc_errors": crc,
+                "tcp_dropped": dropped,
+                "wifi_rssi": rssi,
+                "radio_link_ok": bool(link),
+                "at": time.time(),
+            }
             self._drops("bridge", dropped)
             self._board("bridge", up, self.web.status.get("bridge"))
             r = self.rec()
@@ -272,8 +285,7 @@ class Sniffer:
                 self.anchor = (self.hello["bridge_us"], time.time())
             self.backlog_bytes = self.hello.get("backlog_bytes")
             if self.backlog_bytes:
-                log.info("%s: the bridge kept %d bytes of frames while we were away; they come first",
-                         self.name, self.backlog_bytes)
+                log.info("%s: the bridge kept %d bytes of frames while we were away; they come first", self.name, self.backlog_bytes)
                 r = self.rec()
                 r[7] = max(r[7], self.backlog_bytes)
 
@@ -315,7 +327,7 @@ class Sniffer:
         while True:
             try:
                 reader, writer = await self.open()
-            except (OSError, asyncio.TimeoutError) as e:
+            except (TimeoutError, OSError) as e:
                 self.last_error = self.open_failed(e)
                 log.warning("%s: %s; retrying in %d s", self.name, self.last_error, backoff)
                 if self.disconnected_since is None:
@@ -329,8 +341,7 @@ class Sniffer:
             self.drop_base, self.crc_base = {}, None
             if self.disconnected_since:
                 away = time.time() - self.disconnected_since
-                self.event("sniffer_back" if self.offline_reported else "sniffer_connected",
-                           f"connected again after {round(away)} s away")
+                self.event("sniffer_back" if self.offline_reported else "sniffer_connected", f"connected again after {round(away)} s away")
                 self.disconnected_since, self.offline_reported = None, False
             log.info("%s: connected to the sniffer at %s", self.name, self.where())
             self._hook(self.on_link, True)
@@ -348,13 +359,12 @@ class Sniffer:
                     for msg_type, payload in msgs:
                         try:
                             self.handle(msg_type, payload)
-                        except Exception:  # noqa: BLE001 - one bad message must not end the link or the app
+                        except Exception:
                             self.bad_messages += 1
                             if self.bad_messages <= 5 or self.bad_messages % 1000 == 0:
-                                log.exception("%s: couldn't handle a message of type 0x%02x (%d so far)",
-                                              self.name, msg_type, self.bad_messages)
+                                log.exception("%s: couldn't handle a message of type 0x%02x (%d so far)", self.name, msg_type, self.bad_messages)
                     self.after_read(dec)
-            except (OSError, ConnectionError, asyncio.TimeoutError) as e:
+            except (TimeoutError, OSError, ConnectionError) as e:
                 self.last_error = f"Connection lost: {why(e, 'no data for 30 s')}"
                 log.warning("%s: %s", self.name, self.last_error)
             finally:
@@ -371,19 +381,29 @@ class Sniffer:
     def _hook(self, fn, *args) -> None:
         try:
             fn(*args)
-        except Exception:  # noqa: BLE001 - the app's bookkeeping must not end the link
+        except Exception:
             log.exception("%s: a connection hook failed", self.name)
 
     def summary(self) -> dict:
         b = self.web.status
         return {
-            "id": self.id, "name": self.name, "kind": self.kind, "host": self.host, "connected": self.connected,
-            "connected_since": self.connected_since, "disconnected_since": self.disconnected_since,
-            "last_error": self.last_error, "fps": self.fps(), "frames": self.frames,
-            "buffered_frames": self.buffered_frames, "backlog_bytes": self.backlog_bytes,
+            "id": self.id,
+            "name": self.name,
+            "kind": self.kind,
+            "host": self.host,
+            "connected": self.connected,
+            "connected_since": self.connected_since,
+            "disconnected_since": self.disconnected_since,
+            "last_error": self.last_error,
+            "fps": self.fps(),
+            "frames": self.frames,
+            "buffered_frames": self.buffered_frames,
+            "backlog_bytes": self.backlog_bytes,
             "wifi_rssi": b.get("wifi_rssi") or self.bridge.get("wifi_rssi"),
-            "radio": b.get("radio") or self.radio.get("version"), "radio_firmware": b.get("radio_firmware"),
-            "bridge": b.get("bridge") or self.hello.get("bridge"), "bridge_firmware": b.get("bridge_firmware"),
+            "radio": b.get("radio") or self.radio.get("version"),
+            "radio_firmware": b.get("radio_firmware"),
+            "bridge": b.get("bridge") or self.hello.get("bridge"),
+            "bridge_firmware": b.get("bridge_firmware"),
             "radio_link": b.get("radio_link", self.bridge.get("radio_link_ok")),
             "clock_offset_ms": self.clock_drift_ms(),
         }

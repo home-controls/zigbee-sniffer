@@ -11,8 +11,6 @@ import shutil
 import time
 from pathlib import Path
 
-from aiohttp import web
-
 import analysis
 import bridge as bridge_mod
 import decode
@@ -26,11 +24,12 @@ import proto
 import recount
 import report
 import studio
+from aiohttp import web
 from carryover import carry_over
 from sniffers import H_HEARD, H_SOLO, H_TOTAL, Sniffer, slug
-from usb import UsbSniffer
 from store import Store
 from tshark import Tshark
+from usb import UsbSniffer
 
 
 def setup_timezone() -> str:
@@ -100,9 +99,15 @@ def sniffer_configs() -> list[dict]:
     more = [s for s in OPTIONS.get("more_sniffers") or [] if (s.get("host") or "").strip()]
     usb = [s for s in OPTIONS.get("usb_sniffers") or [] if (s.get("device") or "").strip()]
     if host or not (more or usb):
-        out.append({"id": "main", "name": (OPTIONS.get("sniffer_name") or "Main").strip() or "Main", "host": host,
-                    "port": int(OPTIONS.get("sniffer_port", 6638)),
-                    "http_port": int(os.environ.get("SNIFFER_BRIDGE_HTTP_PORT", 80))})
+        out.append(
+            {
+                "id": "main",
+                "name": (OPTIONS.get("sniffer_name") or "Main").strip() or "Main",
+                "host": host,
+                "port": int(OPTIONS.get("sniffer_port", 6638)),
+                "http_port": int(os.environ.get("SNIFFER_BRIDGE_HTTP_PORT", 80)),
+            }
+        )
         ids.add("main")
     for i, s in enumerate(more, 2):
         name = (s.get("name") or "").strip() or f"Sniffer {i}"
@@ -110,8 +115,7 @@ def sniffer_configs() -> list[dict]:
         while sid in ids:
             sid += "_"
         ids.add(sid)
-        out.append({"id": sid, "name": name, "host": s["host"].strip(), "port": int(s.get("port") or 6638),
-                    "http_port": int(s.get("http_port") or 80)})
+        out.append({"id": sid, "name": name, "host": s["host"].strip(), "port": int(s.get("port") or 6638), "http_port": int(s.get("http_port") or 80)})
     for i, s in enumerate(usb, 1):
         name = (s.get("name") or "").strip() or ("USB sniffer" if len(usb) == 1 else f"USB sniffer {i}")
         sid = slug(name) or f"usb{i}"
@@ -125,8 +129,7 @@ def sniffer_configs() -> list[dict]:
 def make_sniffer(c: dict) -> Sniffer:
     if c.get("device"):
         return UsbSniffer(c["id"], c["name"], c["device"], on_sniffer_frame, on_dropped, lambda: S.channel)
-    return Sniffer(c["id"], c["name"], c["host"], c["port"], c["http_port"], on_sniffer_frame, on_dropped,
-                   lambda: S.channel)
+    return Sniffer(c["id"], c["name"], c["host"], c["port"], c["http_port"], on_sniffer_frame, on_dropped, lambda: S.channel)
 
 
 class State:
@@ -175,6 +178,7 @@ def our_pan() -> int | None:
 
 # ---------------------------------------------------------------- frames: sniffers -> merger -> everything
 
+
 def on_sniffer_frame(sn: Sniffer, ts: float, channel: int, rssi: int, lqi: int, psdu: bytes, late: bool) -> None:
     MERGER.add(sn.id, ts, channel, rssi, lqi, psdu, late)
 
@@ -216,7 +220,7 @@ def emit(tx: merge.Tx) -> None:
                 w.transport.abort()
                 continue
             w.write(rec)
-        except Exception:  # noqa: BLE001 - a gone Wireshark client
+        except Exception:
             S.live_clients.discard(w)
 
     info = ANALYZER.feed(ts, rssi, lqi, psdu, (rel, n) if rel else None, copies=list(tx.copies))
@@ -233,8 +237,21 @@ def emit(tx: merge.Tx) -> None:
         S.recent.append([sec, 0])
     S.recent[-1][1] += 1
     S.live_seq += 1
-    item = {"id": S.live_seq, "ts": ts, "rssi": rssi, "lqi": lqi, "mac": m, "pan": pan, "ours": ours,
-            "retry": info["retry"], "file": rel, "n": n, "packet": packet, "late": tx.late, "copies": tx.copies}
+    item = {
+        "id": S.live_seq,
+        "ts": ts,
+        "rssi": rssi,
+        "lqi": lqi,
+        "mac": m,
+        "pan": pan,
+        "ours": ours,
+        "retry": info["retry"],
+        "file": rel,
+        "n": n,
+        "packet": packet,
+        "late": tx.late,
+        "copies": tx.copies,
+    }
     # An ACK carries no addresses: it comes from the receiver of the frame it answers.
     if m.get("type") == "ack":
         w = S.ack_wait
@@ -371,8 +388,7 @@ def sniffer_name(sid: str) -> str:
 
 
 def app_event(kind: str, detail: str) -> None:
-    S.events.append({"ts": time.time(), "kind": kind, "addr": "sniffer", "other": "app", "ieee": "",
-                     "detail": detail, "file": "", "n": 0})
+    S.events.append({"ts": time.time(), "kind": kind, "addr": "sniffer", "other": "app", "ieee": "", "detail": detail, "file": "", "n": 0})
 
 
 async def ticker() -> None:
@@ -384,7 +400,7 @@ async def ticker() -> None:
         await asyncio.sleep(0.1)
         try:
             MERGER.release()
-        except Exception:  # noqa: BLE001
+        except Exception:
             failures += 1
             if failures <= 5 or failures % 1000 == 0:
                 log.exception("merging the sniffers' frames failed (%d so far)", failures)
@@ -397,6 +413,7 @@ async def ticker() -> None:
 
 
 # ---------------------------------------------------------------- history
+
 
 def learn_addresses(pairs) -> None:
     for short, ieee in pairs:
@@ -411,8 +428,7 @@ def z2m_events() -> list[dict]:
         if not ieee and e["name"]:
             ieee = next((i for i, n in NAMES.by_ieee.items() if n == e["name"]), "")
         addr = (NAMES.current_short(ieee) if ieee else None) or ("z2m" if not ieee else ieee)
-        out.append({"ts": e["ts"], "kind": e["kind"], "addr": addr, "other": "z2m", "ieee": ieee,
-                    "detail": e["detail"], "file": "", "n": 0, "name": e["name"]})
+        out.append({"ts": e["ts"], "kind": e["kind"], "addr": addr, "other": "z2m", "ieee": ieee, "detail": e["detail"], "file": "", "n": 0, "name": e["name"]})
     return out
 
 
@@ -421,7 +437,7 @@ async def incident_events() -> list[dict]:
     now = time.time()
     try:
         incidents = await asyncio.to_thread(REPORT.incidents, now - 3600, now)
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("looking for incidents failed")
         return []
     out = []
@@ -429,9 +445,19 @@ async def incident_events() -> list[dict]:
         if inc["id"] in S.fired_incidents or inc["end"] is not None:
             continue
         S.fired_incidents.add(inc["id"])
-        out.append({"ts": inc["start"], "kind": "incident", "addr": "network", "other": "", "ieee": "",
-                    "detail": inc["title"] + (f": {inc['cause']}" if inc["cause"] else "")
-                    + (f" ({inc['detail']})" if inc["detail"] else ""), "file": "", "n": 0, "name": "Zigbee network"})
+        out.append(
+            {
+                "ts": inc["start"],
+                "kind": "incident",
+                "addr": "network",
+                "other": "",
+                "ieee": "",
+                "detail": inc["title"] + (f": {inc['cause']}" if inc["cause"] else "") + (f" ({inc['detail']})" if inc["detail"] else ""),
+                "file": "",
+                "n": 0,
+                "name": "Zigbee network",
+            }
+        )
     if len(S.fired_incidents) > 500:
         S.fired_incidents = set(sorted(S.fired_incidents)[-200:])
     return out
@@ -443,7 +469,7 @@ async def flusher() -> None:
         await asyncio.sleep(FLUSH_S)
         try:
             await flush()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("writing the history failed")
 
 
@@ -464,7 +490,7 @@ async def flush() -> None:
             REPORT.history_written()
             if not S.unwritten:
                 S.history_until = time.time()
-        except Exception:  # noqa: BLE001
+        except Exception:
             if len(S.unwritten) > 40:  # 20 minutes of history: give up on the oldest
                 S.unwritten.pop(0)
                 log.error("dropped 30 s of history that couldn't be written")
@@ -537,9 +563,8 @@ async def set_ready() -> None:
     try:
         n = await asyncio.to_thread(seed_merger)
         if n:
-            log.info("Remembered %d transmissions from the end of the captures (a bridge's backlog from before "
-                     "the restart isn't written twice)", n)
-    except Exception:  # noqa: BLE001
+            log.info("Remembered %d transmissions from the end of the captures (a bridge's backlog from before the restart isn't written twice)", n)
+    except Exception:
         log.exception("reading the end of the captures for the merger failed")
     S.ready.set()
 
@@ -565,9 +590,9 @@ async def catch_up() -> None:
                 # bookkeeping up with the file's last complete record (those frames are counted already).
                 frames, end = await asyncio.to_thread(pcap.scan, path)
                 log.warning("%s is shorter than the history thought (%d > %d bytes): realigned", rel, offset, size)
-                await asyncio.to_thread(STORE.set_file, rel, offset=end, frames=frames,
-                                        ev_offset=min(rec.get("ev_offset", 0), end),
-                                        ev_frames=min(rec.get("ev_frames", 0), frames))
+                await asyncio.to_thread(
+                    STORE.set_file, rel, offset=end, frames=frames, ev_offset=min(rec.get("ev_offset", 0), end), ev_frames=min(rec.get("ev_frames", 0), frames)
+                )
                 offset = end
             if offset < size - 16:
                 S.catching_up = rel
@@ -584,7 +609,7 @@ async def catch_up() -> None:
             recount.finish(CAPTURE_DIR)
             REPORT.invalidate()
             log.info("Counted %d capture files into the history again", len(again))
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("counting the captures into the history failed")
     finally:
         S.catching_up = ""
@@ -597,7 +622,7 @@ async def decoder() -> None:
     while True:
         try:
             await decode_pass()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("the decode pass failed")
         await asyncio.sleep(DECODE_S)
 
@@ -642,7 +667,7 @@ async def housekeeping() -> None:
                 log.info("Our network: PAN %s", decode.pan_text(pan) or "unknown (showing every network)")
                 ANALYZER.pans.ours = pan
             await asyncio.to_thread(enforce_retention)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("housekeeping failed")
         await asyncio.sleep(600)
 
@@ -699,13 +724,14 @@ async def live_pcap_client(reader: asyncio.StreamReader, writer: asyncio.StreamW
 
 # ---------------------------------------------------------------- Home Assistant
 
+
 async def ha_publisher() -> None:
     """Home Assistant's entities, refreshed every minute."""
     await HA.start()
     while True:
         try:
             await publish_ha()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("publishing to Home Assistant failed")
         await asyncio.sleep(60)
 
@@ -713,11 +739,15 @@ async def ha_publisher() -> None:
 def sniffer_state(sn: Sniffer, day: dict) -> dict:
     b = sn.web.status
     return {
-        "connected": sn.connected, "radio_link": b.get("radio_link", sn.bridge.get("radio_link_ok", True)),
-        "wifi_rssi": b.get("wifi_rssi") or sn.bridge.get("wifi_rssi"), "disconnects_24h": day["disconnects"],
+        "connected": sn.connected,
+        "radio_link": b.get("radio_link", sn.bridge.get("radio_link_ok", True)),
+        "wifi_rssi": b.get("wifi_rssi") or sn.bridge.get("wifi_rssi"),
+        "disconnects_24h": day["disconnects"],
         "buffered_frames": sn.buffered_frames,
-        "radio_firmware": b.get("radio_firmware", "unknown"), "radio_version": b.get("radio") or sn.radio.get("version"),
-        "bridge_firmware": b.get("bridge_firmware", "unknown"), "bridge_version": b.get("bridge") or sn.hello.get("bridge"),
+        "radio_firmware": b.get("radio_firmware", "unknown"),
+        "radio_version": b.get("radio") or sn.radio.get("version"),
+        "bridge_firmware": b.get("bridge_firmware", "unknown"),
+        "bridge_version": b.get("bridge") or sn.hello.get("bridge"),
         "bridge_partition": b.get("bridge_partition"),
     }
 
@@ -730,23 +760,33 @@ async def publish_ha() -> None:
     now = time.time()
     t10 = await asyncio.to_thread(STORE.net_totals, now - 600)
     t60 = await asyncio.to_thread(STORE.net_totals, now - 3600)
-    problems = [{"device": d["name"] or d["addr"], "severity": hass_mod.HEALTH[d["sev"]], "finding": d["flags"][0]["text"]}
-                for d in devs["devices"] if d["sev"] >= 2 and d["flags"]]
+    problems = [
+        {"device": d["name"] or d["addr"], "severity": hass_mod.HEALTH[d["sev"]], "finding": d["flags"][0]["text"]}
+        for d in devs["devices"]
+        if d["sev"] >= 2 and d["flags"]
+    ]
     minutes = max(1, t10["minutes"])
     first, *others = SNIFFERS
     day = await asyncio.to_thread(STORE.sniffer_totals, first.id, now - 86400)
-    HA.publish_sniffer({
-        **sniffer_state(first, day), "connected": any(s.connected for s in SNIFFERS),
-        "frames_per_minute": round(t10["ours"] / minutes), "channel_busy": round(t10["air_all"] / (minutes * 60e6) * 100, 1),
-        "resent": round(100 * t60["retry"] / t60["uni"], 1) if t60["uni"] else 0, "problems": len(problems),
-        "channel": S.channel,
-    }, problems)
+    HA.publish_sniffer(
+        {
+            **sniffer_state(first, day),
+            "connected": any(s.connected for s in SNIFFERS),
+            "frames_per_minute": round(t10["ours"] / minutes),
+            "channel_busy": round(t10["air_all"] / (minutes * 60e6) * 100, 1),
+            "resent": round(100 * t60["retry"] / t60["uni"], 1) if t60["uni"] else 0,
+            "problems": len(problems),
+            "channel": S.channel,
+        },
+        problems,
+    )
     for sn in others:
         day = await asyncio.to_thread(STORE.sniffer_totals, sn.id, now - 86400)
         HA.publish_extra_sniffer(sn.id, sn.name, sniffer_state(sn, day))
 
 
 # ---------------------------------------------------------------- web: basics
+
 
 def capture_path(rel: str) -> Path | None:
     p = (CAPTURE_DIR / rel).resolve()
@@ -788,25 +828,47 @@ async def static_file(request: web.Request) -> web.FileResponse:
 
 async def api_status(request: web.Request) -> web.Response:
     main = SNIFFERS[0]
-    return web.json_response({
-        "host": main.host, "port": main.port, "channel": S.channel, "version": VERSION,
-        "sniffers": [s.summary() for s in SNIFFERS],
-        "ha": {"enabled": HA.enabled, "connected": HA.connected, "error": HA.error},
-        "connected": any(s.connected for s in SNIFFERS), "connected_since": main.connected_since,
-        "last_error": main.last_error if not main.connected else "",
-        "hello": main.hello, "radio": main.radio, "bridge": main.bridge,
-        "pan_id": decode.pan_text(our_pan()) or None, "time_zone": TIME_ZONE or "UTC",
-        "frames_total": S.frames_total, "frames_ours": S.frames_ours, "frames_other": S.frames_other,
-        "frames_unnamed": S.frames_unnamed, "fps": frame_rate(), "merged_copies": MERGER.matched,
-        "merge": {**MERGER.status(), "waiting_for_name": sniffer_name(MERGER.waiting[0]) if MERGER.waiting else None},
-        "buffered_frames": sum(s.buffered_frames for s in SNIFFERS), "backlog_bytes": main.backlog_bytes,
-        "key_loaded": S.key_loaded, "decode": USE_TSHARK, "tshark_error": TSHARK.last_error or None,
-        "disk_error": S.disk_error or None, "history_recovered": STORE.recovered or None,
-        "history_unwritten": len(S.unwritten), "history_until": S.history_until or None,
-        "live_clients": len(S.live_clients), "catching_up": S.catching_up,
-        "current_file": PCAP.rel or None, "retention_days": RETENTION_DAYS,
-        "history_bytes": STORE.size_bytes(), "history_since": STORE.oldest(), "now": time.time(),
-    })
+    return web.json_response(
+        {
+            "host": main.host,
+            "port": main.port,
+            "channel": S.channel,
+            "version": VERSION,
+            "sniffers": [s.summary() for s in SNIFFERS],
+            "ha": {"enabled": HA.enabled, "connected": HA.connected, "error": HA.error},
+            "connected": any(s.connected for s in SNIFFERS),
+            "connected_since": main.connected_since,
+            "last_error": main.last_error if not main.connected else "",
+            "hello": main.hello,
+            "radio": main.radio,
+            "bridge": main.bridge,
+            "pan_id": decode.pan_text(our_pan()) or None,
+            "time_zone": TIME_ZONE or "UTC",
+            "frames_total": S.frames_total,
+            "frames_ours": S.frames_ours,
+            "frames_other": S.frames_other,
+            "frames_unnamed": S.frames_unnamed,
+            "fps": frame_rate(),
+            "merged_copies": MERGER.matched,
+            "merge": {**MERGER.status(), "waiting_for_name": sniffer_name(MERGER.waiting[0]) if MERGER.waiting else None},
+            "buffered_frames": sum(s.buffered_frames for s in SNIFFERS),
+            "backlog_bytes": main.backlog_bytes,
+            "key_loaded": S.key_loaded,
+            "decode": USE_TSHARK,
+            "tshark_error": TSHARK.last_error or None,
+            "disk_error": S.disk_error or None,
+            "history_recovered": STORE.recovered or None,
+            "history_unwritten": len(S.unwritten),
+            "history_until": S.history_until or None,
+            "live_clients": len(S.live_clients),
+            "catching_up": S.catching_up,
+            "current_file": PCAP.rel or None,
+            "retention_days": RETENTION_DAYS,
+            "history_bytes": STORE.size_bytes(),
+            "history_since": STORE.oldest(),
+            "now": time.time(),
+        }
+    )
 
 
 async def api_overview(request: web.Request) -> web.Response:
@@ -848,10 +910,17 @@ async def api_mesh(request: web.Request) -> web.Response:
 
 def networks_rows() -> list[dict]:
     total = max(1, S.frames_total)
-    rows = [{
-        "pan": decode.pan_text(pan) or None, "count": n["count"], "share": round(100 * n["count"] / total, 1),
-        "rssi_avg": round(n["rssi_sum"] / n["count"], 1), "devices": len(n["devices"]), "last_seen": n["last_seen"],
-    } for pan, n in S.networks.items()]
+    rows = [
+        {
+            "pan": decode.pan_text(pan) or None,
+            "count": n["count"],
+            "share": round(100 * n["count"] / total, 1),
+            "rssi_avg": round(n["rssi_sum"] / n["count"], 1),
+            "devices": len(n["devices"]),
+            "last_seen": n["last_seen"],
+        }
+        for pan, n in S.networks.items()
+    ]
     rows.sort(key=lambda r: -r["count"])
     return rows
 
@@ -875,15 +944,31 @@ def live_row(f: dict) -> dict:
     if "ack_of" in f:
         m = {**m, "src": f["ack_of"][0], "dst": f["ack_of"][1]}
     return {
-        "id": f["id"], "ts": f["ts"], "rssi": f["rssi"], "lqi": f["lqi"], "type": m.get("type"), "kind": mac.kind(m),
-        "pan": decode.pan_text(f["pan"]), "ours": ours, "seq": m.get("seq"), "retry": f["retry"], "len": m.get("len"),
-        "src": m.get("src") or "", "dst": m.get("dst") or "", "nwk_src": nwk.get("src") or "", "nwk_dst": nwk.get("dst") or "",
-        "src_name": NAMES.name(m.get("src")) if ours else None, "dst_name": NAMES.name(m.get("dst")) if ours else None,
+        "id": f["id"],
+        "ts": f["ts"],
+        "rssi": f["rssi"],
+        "lqi": f["lqi"],
+        "type": m.get("type"),
+        "kind": mac.kind(m),
+        "pan": decode.pan_text(f["pan"]),
+        "ours": ours,
+        "seq": m.get("seq"),
+        "retry": f["retry"],
+        "len": m.get("len"),
+        "src": m.get("src") or "",
+        "dst": m.get("dst") or "",
+        "nwk_src": nwk.get("src") or "",
+        "nwk_dst": nwk.get("dst") or "",
+        "src_name": NAMES.name(m.get("src")) if ours else None,
+        "dst_name": NAMES.name(m.get("dst")) if ours else None,
         "nwk_src_name": NAMES.name(nwk.get("src")) if ours else None,
         "nwk_dst_name": NAMES.name(nwk.get("dst")) if ours else None,
-        "proto": dec[0], "info": dec[1], "file": f["file"], "n": f["n"], "late": f.get("late", False),
-        "heard_by": [{"sniffer": c[0], "name": sniffer_name(c[0]), "rssi": c[1]} for c in f.get("copies", ())]
-        if len(SNIFFERS) > 1 else [],
+        "proto": dec[0],
+        "info": dec[1],
+        "file": f["file"],
+        "n": f["n"],
+        "late": f.get("late", False),
+        "heard_by": [{"sniffer": c[0], "name": sniffer_name(c[0]), "rssi": c[1]} for c in f.get("copies", ())] if len(SNIFFERS) > 1 else [],
     }
 
 
@@ -924,9 +1009,17 @@ def capture_files() -> list[dict]:
         st = f.stat()
         rel = str(f.relative_to(CAPTURE_DIR)).replace("\\", "/")
         side = pcap.copies_path(f)
-        files.append({"file": rel, "size": st.st_size, "mtime": st.st_mtime, "current": f == PCAP.current,
-                      "frames": counted.get(rel, {}).get("frames"), "start": pcap.first_timestamp(f),
-                      "side_size": side.stat().st_size if side.exists() else 0})
+        files.append(
+            {
+                "file": rel,
+                "size": st.st_size,
+                "mtime": st.st_mtime,
+                "current": f == PCAP.current,
+                "frames": counted.get(rel, {}).get("frames"),
+                "start": pcap.first_timestamp(f),
+                "side_size": side.stat().st_size if side.exists() else 0,
+            }
+        )
     return files
 
 
@@ -934,11 +1027,15 @@ async def api_captures(request: web.Request) -> web.Response:
     """The capture files, newest first, and what is kept: since when, how much of the limit."""
     files = await asyncio.to_thread(capture_files)
     starts = [f["start"] for f in files if f["start"]]
-    return web.json_response({
-        "files": files, "oldest": min(starts) if starts else None,
-        "storage_mb": round(sum(f["size"] + f["side_size"] for f in files) / 1048576, 1), "limit_mb": MAX_STORAGE_MB,
-        "retention_days": RETENTION_DAYS,
-    })
+    return web.json_response(
+        {
+            "files": files,
+            "oldest": min(starts) if starts else None,
+            "storage_mb": round(sum(f["size"] + f["side_size"] for f in files) / 1048576, 1),
+            "limit_mb": MAX_STORAGE_MB,
+            "retention_days": RETENTION_DAYS,
+        }
+    )
 
 
 async def api_decode(request: web.Request) -> web.Response:
@@ -959,8 +1056,18 @@ async def api_decode(request: web.Request) -> web.Response:
     rows = await decode.decoded(path, TSHARK, our_pan())
     limit = min(1000, max(1, int(q.get("limit", 200))))
     page = await asyncio.to_thread(
-        decode.page, rows, NAMES, want_others(request), q.get("addr", "").strip().lower(), q.get("q", "").strip().lower(),
-        q.get("retries") == "1", int(q["n"]) if q.get("n") else None, at_ts, limit, max(0, int(q.get("offset", 0))))
+        decode.page,
+        rows,
+        NAMES,
+        want_others(request),
+        q.get("addr", "").strip().lower(),
+        q.get("q", "").strip().lower(),
+        q.get("retries") == "1",
+        int(q["n"]) if q.get("n") else None,
+        at_ts,
+        limit,
+        max(0, int(q.get("offset", 0))),
+    )
     if Sniffer.several:
         copies = await asyncio.to_thread(pcap.read_copies, path)
         for row in page["rows"]:
@@ -988,8 +1095,9 @@ async def api_frame(request: web.Request) -> web.Response:
     ts, packet = rec
     _, rssi, lqi, psdu = pcap.parse_tap(packet)
     text = await TSHARK.detail(ts, packet)
-    return web.json_response({"ts": ts, "file": rel, "n": n, "rssi": rssi, "lqi": lqi, "len": len(psdu),
-                              "kind": mac.kind(mac.parse(psdu)), "text": text, "hex": psdu.hex()})
+    return web.json_response(
+        {"ts": ts, "file": rel, "n": n, "rssi": rssi, "lqi": lqi, "len": len(psdu), "kind": mac.kind(mac.parse(psdu)), "text": text, "hex": psdu.hex()}
+    )
 
 
 async def download_decoded(request: web.Request) -> web.StreamResponse:
@@ -1010,9 +1118,12 @@ async def download_decoded(request: web.Request) -> web.StreamResponse:
             raise web.HTTPBadRequest(text="addr must be a short address like 0x1a2b")
         args += ["-Y", f"wpan.src16 == {addr} || wpan.dst16 == {addr} || zbee_nwk.src == {addr} || zbee_nwk.dst == {addr}"]
         name += f"_{addr}"
-    resp = web.StreamResponse(headers={
-        "Content-Type": "application/json" if as_json else "text/plain; charset=utf-8",
-        "Content-Disposition": f'attachment; filename="{name}_decoded.{"json" if as_json else "txt"}"'})
+    resp = web.StreamResponse(
+        headers={
+            "Content-Type": "application/json" if as_json else "text/plain; charset=utf-8",
+            "Content-Disposition": f'attachment; filename="{name}_decoded.{"json" if as_json else "txt"}"',
+        }
+    )
     await resp.prepare(request)
     async for chunk in TSHARK.stream(args):
         await resp.write(chunk)
@@ -1052,12 +1163,12 @@ async def api_channel(request: web.Request) -> web.Response:
         S.channel = ch
     for sn in SNIFFERS:
         sn.send(proto.encode(proto.T_SET_CHANNEL, bytes([S.channel])))
-    app_event("channel", f"listening on channel {S.channel}"
-              + ("" if S.channel == CHANNEL else f" (the app's option says {CHANNEL})"))
+    app_event("channel", f"listening on channel {S.channel}" + ("" if S.channel == CHANNEL else f" (the app's option says {CHANNEL})"))
     return web.json_response({"ok": True, "channel": S.channel, "configured": CHANNEL})
 
 
 # ---------------------------------------------------------------- web: the sniffer page
+
 
 def firmware_files() -> list[dict]:
     """Images to flash from the Sniffer page: the radio images that come with this app (built with the
@@ -1103,13 +1214,20 @@ def sniffer_findings(sn: Sniffer, totals: dict, events: list[dict], crc_minutes:
         f("high", "Set sniffer_host in this app's Configuration to the bridge's address")
     elif not sn.connected:
         away = time.time() - sn.disconnected_since if sn.disconnected_since else None
-        f("high", ("Can't read the USB radio" if usb else "Not connected to the bridge")
-          + (f" for {report._gap_text(away)}" if away else "") + (f": {sn.last_error}" if sn.last_error else ""))
+        f(
+            "high",
+            ("Can't read the USB radio" if usb else "Not connected to the bridge")
+            + (f" for {report._gap_text(away)}" if away else "")
+            + (f": {sn.last_error}" if sn.last_error else ""),
+        )
     if sn.host and sn.web.error:
         f("info", f"The bridge's status page doesn't answer ({sn.web.error}), so firmware and buffer details are missing")
     if usb and b.get("radio_link") is False:
-        f("high", "The USB port is open but the radio sends nothing: is it running USB sniffer firmware "
-                  "(radio 0.3+ built with CONFIG_SNIFF_LINK_USB)? Unplug it and plug it back in")
+        f(
+            "high",
+            "The USB port is open but the radio sends nothing: is it running USB sniffer firmware "
+            "(radio 0.3+ built with CONFIG_SNIFF_LINK_USB)? Unplug it and plug it back in",
+        )
     elif b.get("radio_link") is False or sn.bridge.get("radio_link_ok") is False:
         f("high", "The bridge isn't hearing the radio board: check the UART wires between them")
     for board in ("radio", "bridge"):
@@ -1123,9 +1241,13 @@ def sniffer_findings(sn: Sniffer, totals: dict, events: list[dict], crc_minutes:
         f("warn", f"Weak Wi-Fi at the bridge: {rssi} dBm (below about -75 dBm the link drops)")
     if totals["disconnects"] >= 3:
         buffered = isinstance(sn.hello.get("bridge_us"), int)
-        f("warn", f"The bridge's connection dropped {totals['disconnects']} times in this range"
-          + (" (frames heard meanwhile were buffered and delivered)" if buffered
-             else " (frames heard meanwhile were lost; bridge firmware 0.3 buffers them)"))
+        f(
+            "warn",
+            f"The bridge's connection dropped {totals['disconnects']} times in this range"
+            + (
+                " (frames heard meanwhile were buffered and delivered)" if buffered else " (frames heard meanwhile were lost; bridge firmware 0.3 buffers them)"
+            ),
+        )
     if b.get("buffer_full_drops"):
         f("warn", f"The bridge's buffer filled up and dropped {b['buffer_full_drops']} frames since it started")
     reboots = sum(1 for e in events if e["kind"] in ("bridge_reboot", "radio_reboot"))
@@ -1137,18 +1259,18 @@ def sniffer_findings(sn: Sniffer, totals: dict, events: list[dict], crc_minutes:
         during = sum(n for m, n in (crc_minutes or []) if any(t - 300 <= m <= t + 60 for t in upd))
         rest = totals["crc"] - during
         if rest >= 10:
-            f("info", f"{rest} damaged messages on the USB cable in this range" if usb
-                      else f"{rest} damaged messages on the UART between the boards in this range")
+            f(
+                "info",
+                f"{rest} damaged messages on the USB cable in this range" if usb else f"{rest} damaged messages on the UART between the boards in this range",
+            )
         if during >= 10:
-            f("info", f"{during} damaged UART messages around the bridge's update or restart (expected: it stops "
-                      "reading the UART while it writes its flash)")
+            f("info", f"{during} damaged UART messages around the bridge's update or restart (expected: it stops reading the UART while it writes its flash)")
     if usb:
         pass  # updates go over the cable: no token, no Wi-Fi
     elif b and b.get("updates") is False:
         f("info", "Firmware updates over Wi-Fi are off on this bridge (it was built without an update token)")
     elif not UPDATE_TOKEN:
-        f("info", "To update firmware from here, set update_token in this app's Configuration "
-                  "(the bridge's CONFIG_BRIDGE_UPDATE_TOKEN)")
+        f("info", "To update firmware from here, set update_token in this app's Configuration (the bridge's CONFIG_BRIDGE_UPDATE_TOKEN)")
     if S.channel != CHANNEL:
         f("info", f"Listening on channel {S.channel}, not the configured {CHANNEL} (changed on this page)")
     if PUBLISH_HA and HA.error:
@@ -1177,15 +1299,17 @@ async def moved_hint(sn: Sniffer) -> dict | None:
     if len(SNIFFERS) < 2:
         return None
     devs = await REPORT.devices("1h")
-    ch = [abs(x["change"]) for d in devs["devices"] for x in d.get("signal") or []
-          if x["sniffer"] == sn.id and x.get("change") is not None]
+    ch = [abs(x["change"]) for d in devs["devices"] for x in d.get("signal") or [] if x["sniffer"] == sn.id and x.get("change") is not None]
     if len(ch) < 10:
         return None
     ch.sort()
     med, share = ch[len(ch) // 2], sum(1 for c in ch if c >= 8) / len(ch)
     if med >= 5 or share >= 0.3:
-        return {"sev": "warn", "text": f"Most devices sound different at this sniffer than usual (half of them by "
-                                       f"{med:.0f} dB or more): was it moved? If so, press \"Moved it\" so it learns its new normal"}
+        return {
+            "sev": "warn",
+            "text": f"Most devices sound different at this sniffer than usual (half of them by "
+            f'{med:.0f} dB or more): was it moved? If so, press "Moved it" so it learns its new normal',
+        }
     return None
 
 
@@ -1206,13 +1330,17 @@ def coverage_of(sn: Sniffer, totals: dict, heard: list[dict]) -> dict | None:
         if other.id == sn.id:
             continue
         diffs = sorted(per[a][sn.id]["rssi_avg"] - per[a][other.id]["rssi_avg"] for a in mine if other.id in per[a])
-        vs.append({"id": other.id, "name": other.name, "devices": len(diffs),
-                   "median_db": round(diffs[len(diffs) // 2], 1) if diffs else None})
+        vs.append({"id": other.id, "name": other.name, "devices": len(diffs), "median_db": round(diffs[len(diffs) // 2], 1) if diffs else None})
     total = totals.get("total") or 0
-    return {"total": total, "heard_pct": round(min(100.0, 100 * totals.get("heard", 0) / total), 1) if total else None,
-            "solo_pct": round(max(0.0, 100 * totals.get("solo", 0) / total), 1) if total else None,
-            "devices": len(mine), "solo_devices": [{"addr": a, "name": NAMES.name(a) or ""} for a in solo[:40]],
-            "solo_devices_n": len(solo), "vs": vs}
+    return {
+        "total": total,
+        "heard_pct": round(min(100.0, 100 * totals.get("heard", 0) / total), 1) if total else None,
+        "solo_pct": round(max(0.0, 100 * totals.get("solo", 0) / total), 1) if total else None,
+        "devices": len(mine),
+        "solo_devices": [{"addr": a, "name": NAMES.name(a) or ""} for a in solo[:40]],
+        "solo_devices_n": len(solo),
+        "vs": vs,
+    }
 
 
 async def api_sniffer(request: web.Request) -> web.Response:
@@ -1231,28 +1359,60 @@ async def api_sniffer(request: web.Request) -> web.Response:
     b = sn.web.status
     match = MERGER.match_stats()
     sniffers = [{**s.summary(), "skew_ms": MERGER.skew_ms(s.id), "match": match["by_sniffer"].get(s.id)} for s in SNIFFERS]
-    return web.json_response({
-        "range": rng, "span": span, "bucket": bucket, "now": now, "series": series, "totals": totals, "marks": marks,
-        "drops": [[r[0], r[11]] for r in net], "events": events,
-        "findings": [h for h in [await moved_hint(sn)] if h] + sniffer_findings(sn, totals, events, crc_min),
-        "id": sn.id, "name": sn.name, "sniffers": sniffers, "coverage": coverage_of(sn, totals, heard),
-        "merge": {"window_ms": match["window_ms"], **MERGER.status()},
-        "normals": {"moved_at": REPORT.sniffer_moves.get(sn.id), "needed": report.SNIFFER_NORMAL_HOURS,
-                    "hours": (await asyncio.to_thread(REPORT.normal_hours, now - 3600)).get(sn.id, 0)},
-        "devices_heard": sum(1 for r in heard if r["sniffer"] == sn.id),
-        "bridge": b, "bridge_at": sn.web.at, "bridge_error": sn.web.error,
-        "link": {"kind": sn.kind, "host": sn.host, "connected": sn.connected, "connected_since": sn.connected_since,
-                 "disconnected_since": sn.disconnected_since, "last_error": sn.last_error, "fps": sn.fps(),
-                 "buffered_frames": sn.buffered_frames, "backlog_bytes": sn.backlog_bytes, "radio": sn.radio,
-                 "bridge": sn.bridge, "hello": sn.hello},
-        "channel": {"current": S.channel, "configured": CHANNEL},
-        "firmware": {"token_set": bool(UPDATE_TOKEN) or sn.kind == "usb", "updates_enabled": b.get("updates"),
-                     "kind": sn.kind,
-                     "updating": sn.web.updating, "last_result": sn.web.last_result,
-                     "last_update": b.get("last_update"), "files": await asyncio.to_thread(firmware_files),
-                     "folder": str(FIRMWARE_DIR)},
-        "ha": {"enabled": HA.enabled, "connected": HA.connected, "error": HA.error, "device_sensors": DEVICE_SENSORS},
-    })
+    return web.json_response(
+        {
+            "range": rng,
+            "span": span,
+            "bucket": bucket,
+            "now": now,
+            "series": series,
+            "totals": totals,
+            "marks": marks,
+            "drops": [[r[0], r[11]] for r in net],
+            "events": events,
+            "findings": [h for h in [await moved_hint(sn)] if h] + sniffer_findings(sn, totals, events, crc_min),
+            "id": sn.id,
+            "name": sn.name,
+            "sniffers": sniffers,
+            "coverage": coverage_of(sn, totals, heard),
+            "merge": {"window_ms": match["window_ms"], **MERGER.status()},
+            "normals": {
+                "moved_at": REPORT.sniffer_moves.get(sn.id),
+                "needed": report.SNIFFER_NORMAL_HOURS,
+                "hours": (await asyncio.to_thread(REPORT.normal_hours, now - 3600)).get(sn.id, 0),
+            },
+            "devices_heard": sum(1 for r in heard if r["sniffer"] == sn.id),
+            "bridge": b,
+            "bridge_at": sn.web.at,
+            "bridge_error": sn.web.error,
+            "link": {
+                "kind": sn.kind,
+                "host": sn.host,
+                "connected": sn.connected,
+                "connected_since": sn.connected_since,
+                "disconnected_since": sn.disconnected_since,
+                "last_error": sn.last_error,
+                "fps": sn.fps(),
+                "buffered_frames": sn.buffered_frames,
+                "backlog_bytes": sn.backlog_bytes,
+                "radio": sn.radio,
+                "bridge": sn.bridge,
+                "hello": sn.hello,
+            },
+            "channel": {"current": S.channel, "configured": CHANNEL},
+            "firmware": {
+                "token_set": bool(UPDATE_TOKEN) or sn.kind == "usb",
+                "updates_enabled": b.get("updates"),
+                "kind": sn.kind,
+                "updating": sn.web.updating,
+                "last_result": sn.web.last_result,
+                "last_update": b.get("last_update"),
+                "files": await asyncio.to_thread(firmware_files),
+                "folder": str(FIRMWARE_DIR),
+            },
+            "ha": {"enabled": HA.enabled, "connected": HA.connected, "error": HA.error, "device_sensors": DEVICE_SENSORS},
+        }
+    )
 
 
 async def firmware_bytes(request: web.Request) -> bytes:
@@ -1277,12 +1437,12 @@ async def api_firmware_inspect(request: web.Request) -> web.Response:
     except ValueError as e:
         raise web.HTTPBadRequest(text=str(e)) from e
     target = info["target"]
-    problems = (bridge_mod.check_image(info, target, sn.web.status) if target
-                else ["not sniffer firmware (neither zigbee_sniffer_radio nor zigbee_sniffer_bridge)"])
+    problems = (
+        bridge_mod.check_image(info, target, sn.web.status) if target else ["not sniffer firmware (neither zigbee_sniffer_radio nor zigbee_sniffer_bridge)"]
+    )
     if sn.kind == "usb" and target == "bridge":
         problems = ["a USB sniffer has no bridge: only radio images go to it"]
-    return web.json_response({"info": info, "target": target, "problems": problems,
-                              "running": sn.web.status.get(target) if target else None})
+    return web.json_response({"info": info, "target": target, "problems": problems, "running": sn.web.status.get(target) if target else None})
 
 
 async def api_firmware_flash(request: web.Request) -> web.Response:
@@ -1326,6 +1486,7 @@ async def api_firmware_flash(request: web.Request) -> web.Response:
 
 # ---------------------------------------------------------------- web: ping and trace
 
+
 async def api_ping(request: web.Request) -> web.Response:
     """Ask Zigbee2MQTT to read the device (Basic cluster), so its path can be traced on air."""
     addr = request.match_info["addr"].lower()
@@ -1365,27 +1526,53 @@ async def api_trace(request: web.Request) -> web.Response:
         acked = bool(nxt and nxt["mac"].get("type") == "ack" and nxt.get("ack_of") == (m.get("dst"), m.get("src")))
         key = (ns, nd, nwk.get("seq"))
         msg = msgs.setdefault(key, {"dir": "request" if ns == "0x0000" else "response", "hops": [], "frames": []})
-        msg["hops"].append({"from": m.get("src"), "from_name": NAMES.name(m.get("src")), "to": m.get("dst"),
-                            "to_name": NAMES.name(m.get("dst")), "rssi": f["rssi"], "retry": f["retry"],
-                            "acked": acked, "ms": round((f["ts"] - since) * 1000), "live": f["id"]})
+        msg["hops"].append(
+            {
+                "from": m.get("src"),
+                "from_name": NAMES.name(m.get("src")),
+                "to": m.get("dst"),
+                "to_name": NAMES.name(m.get("dst")),
+                "rssi": f["rssi"],
+                "retry": f["retry"],
+                "acked": acked,
+                "ms": round((f["ts"] - since) * 1000),
+                "live": f["id"],
+            }
+        )
         msg["frames"].append(f)
     if msgs and TSHARK.enabled:
         await decode_live([m["frames"][0] for m in msgs.values()])
     out = []
     for (ns, nd, seq), msg in msgs.items():
         dec = msg["frames"][0].get("dec") or ("", "")
-        out.append({"dir": msg["dir"], "seq": seq, "info": dec[1], "proto": dec[0], "hops": msg["hops"],
-                    "start_ms": msg["hops"][0]["ms"], "end_ms": msg["hops"][-1]["ms"]})
+        out.append(
+            {
+                "dir": msg["dir"],
+                "seq": seq,
+                "info": dec[1],
+                "proto": dec[0],
+                "hops": msg["hops"],
+                "start_ms": msg["hops"][0]["ms"],
+                "end_ms": msg["hops"][-1]["ms"],
+            }
+        )
     out.sort(key=lambda x: x["start_ms"])
     req = next((x for x in out if x["dir"] == "request"), None)
     resp = next((x for x in out if x["dir"] == "response" and "Response" in (x["info"] or "")), None)
-    return web.json_response({
-        "since": since, "messages": out, "polls": polls, "request_seen": bool(req), "response_seen": bool(resp),
-        "rtt_ms": resp["end_ms"] - req["start_ms"] if req and resp else None,
-    })
+    return web.json_response(
+        {
+            "since": since,
+            "messages": out,
+            "polls": polls,
+            "request_seen": bool(req),
+            "response_seen": bool(resp),
+            "rtt_ms": resp["end_ms"] - req["start_ms"] if req and resp else None,
+        }
+    )
 
 
 # ---------------------------------------------------------------- web: maps and coverage
+
 
 def map_key(d: dict) -> str:
     return d["ieee"] or f"addr:{d['addr']}"
@@ -1394,19 +1581,19 @@ def map_key(d: dict) -> str:
 async def api_map(request: web.Request) -> web.Response:
     """Floors, positions, and everything that can be placed (devices and sniffers)."""
     devs = await REPORT.devices("24h")
-    items = [{"key": map_key(d), "kind": "device", "addr": d["addr"], "name": d["name"] or d["addr"],
-              "type": d["type"], "model": d["model"]} for d in devs["devices"] if d["known"] or d["tx"]]
-    items += [{"key": f"sniffer:{s.id}", "kind": "sniffer", "name": f"Sniffer: {s.name}",
-               "type": "Sniffer"} for s in SNIFFERS]
+    items = [
+        {"key": map_key(d), "kind": "device", "addr": d["addr"], "name": d["name"] or d["addr"], "type": d["type"], "model": d["model"]}
+        for d in devs["devices"]
+        if d["known"] or d["tx"]
+    ]
+    items += [{"key": f"sniffer:{s.id}", "kind": "sniffer", "name": f"Sniffer: {s.name}", "type": "Sniffer"} for s in SNIFFERS]
     floors = [{**f, "size_m": MAPS.size_m(f)} for f in MAPS.floors]
-    return web.json_response({"floors": floors, "positions": MAPS.data["positions"], "items": items,
-                              "floor_height_m": MAPS.data["floor_height_m"]})
+    return web.json_response({"floors": floors, "positions": MAPS.data["positions"], "items": items, "floor_height_m": MAPS.data["floor_height_m"]})
 
 
 async def api_map_floor_add(request: web.Request) -> web.Response:
     body = await request.json()
-    f = MAPS.add_floor(str(body.get("name") or "Floor")[:60], int(body.get("level") or 0),
-                       body.get("width_m"), body.get("height_m"))
+    f = MAPS.add_floor(str(body.get("name") or "Floor")[:60], int(body.get("level") or 0), body.get("width_m"), body.get("height_m"))
     return web.json_response(f)
 
 
@@ -1427,8 +1614,7 @@ async def api_map_image_put(request: web.Request) -> web.Response:
     data = await request.read()
     if not data:
         raise web.HTTPBadRequest(text="no image sent")
-    f = MAPS.set_image(request.match_info["fid"], data, request.content_type,
-                       int(request.query["w"]), int(request.query["h"]))
+    f = MAPS.set_image(request.match_info["fid"], data, request.content_type, int(request.query["w"]), int(request.query["h"]))
     return web.json_response(f)
 
 
@@ -1438,9 +1624,14 @@ async def api_map_image(request: web.Request) -> web.StreamResponse:
         raise web.HTTPNotFound()
     # An uploaded plan (an SVG can hold script) is served on Home Assistant's origin: opened on its own
     # it must not run anything.
-    return web.FileResponse(path, headers={
-        "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"})
+    return web.FileResponse(
+        path,
+        headers={
+            "Cache-Control": "max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+        },
+    )
 
 
 async def api_map_positions(request: web.Request) -> web.Response:
@@ -1477,8 +1668,7 @@ async def api_map_coverage(request: web.Request) -> web.Response:
             dpm = MAPS.point_m(dp) if dp else None
             if dpm:
                 dist, floors = MAPS.distance(dpm, spm)
-                samples.append({"device": map_key(d), "sniffer": s.id, "d": dist, "floors": floors,
-                                "rssi": r["rssi_avg"], "n": r["n"]})
+                samples.append({"device": map_key(d), "sniffer": s.id, "d": dist, "floors": floors, "rssi": r["rssi_avg"], "n": r["n"]})
     model = mapping.fit(samples, ref=SNIFFERS[0].id)
     for g in model.get("gains") or []:
         g["name"] = sniffer_name(g["sniffer"])
@@ -1503,25 +1693,42 @@ async def api_map_coverage(request: web.Request) -> web.Response:
                 strength, src = model["a0"] + sum(by_model[d["model"]]) / len(by_model[d["model"]]), "model"
             else:
                 strength, src = model["a0"], "house"
-        items.append({"key": key, "kind": "device", "addr": d["addr"], "name": d["name"] or d["addr"],
-                      "type": d["type"], "model": d["model"], "sev": d["sev"], **p,
-                      "flags": [f["text"] for f in d["flags"][:3]], "mesh": d["mesh"],
-                      "signal": {sid: {"rssi": r["rssi_avg"], "n": r["n"]} for sid, r in per.items()},
-                      "best_rssi": max((r["rssi_avg"] for r in per.values()), default=None),
-                      "strength": round(strength, 1) if strength is not None else None,
-                      "strength_from": src if strength is not None else None})
+        items.append(
+            {
+                "key": key,
+                "kind": "device",
+                "addr": d["addr"],
+                "name": d["name"] or d["addr"],
+                "type": d["type"],
+                "model": d["model"],
+                "sev": d["sev"],
+                **p,
+                "flags": [f["text"] for f in d["flags"][:3]],
+                "mesh": d["mesh"],
+                "signal": {sid: {"rssi": r["rssi_avg"], "n": r["n"]} for sid, r in per.items()},
+                "best_rssi": max((r["rssi_avg"] for r in per.values()), default=None),
+                "strength": round(strength, 1) if strength is not None else None,
+                "strength_from": src if strength is not None else None,
+            }
+        )
     for s in SNIFFERS:
         p = pos.get(f"sniffer:{s.id}")
         if p:
-            items.append({"key": f"sniffer:{s.id}", "kind": "sniffer", "id": s.id, "name": s.name,
-                          "connected": s.connected, **p})
+            items.append({"key": f"sniffer:{s.id}", "kind": "sniffer", "id": s.id, "name": s.name, "connected": s.connected, **p})
     placed = {i["addr"] for i in items if i["kind"] == "device"}
-    links = [{"a": e["a"], "b": e["b"], "cost": report.link_cost(e["ab"], e["ba"])}
-             for e in mesh["edges"] if e["a"] in placed and e["b"] in placed]
+    links = [{"a": e["a"], "b": e["b"], "cost": report.link_cost(e["ab"], e["ba"])} for e in mesh["edges"] if e["a"] in placed and e["b"] in placed]
     floors = [{**f, "size_m": MAPS.size_m(f)} for f in MAPS.floors]
-    return web.json_response({"range": rng, "model": model, "items": items, "links": links, "floors": floors,
-                              "sniffers": [{"id": s.id, "name": s.name} for s in SNIFFERS],
-                              "floor_height_m": MAPS.data["floor_height_m"]})
+    return web.json_response(
+        {
+            "range": rng,
+            "model": model,
+            "items": items,
+            "links": links,
+            "floors": floors,
+            "sniffers": [{"id": s.id, "name": s.name} for s in SNIFFERS],
+            "floor_height_m": MAPS.data["floor_height_m"],
+        }
+    )
 
 
 @web.middleware
@@ -1551,9 +1758,12 @@ async def errors(request: web.Request, handler):
 async def main() -> None:
     if TIME_ZONE and not Path("/usr/share/zoneinfo", TIME_ZONE).exists() and os.name != "nt":
         log.warning("No time-zone data for %s: capture files are named in UTC", TIME_ZONE)
-    log.info("Time zone %s; our network: PAN %s; sniffers: %s", TIME_ZONE or "UTC",
-             decode.pan_text(our_pan()) or "unknown (showing every network)",
-             ", ".join(f"{s.name} ({s.host or 'no host'})" for s in SNIFFERS))
+    log.info(
+        "Time zone %s; our network: PAN %s; sniffers: %s",
+        TIME_ZONE or "UTC",
+        decode.pan_text(our_pan()) or "unknown (showing every network)",
+        ", ".join(f"{s.name} ({s.host or 'no host'})" for s in SNIFFERS),
+    )
     if STORE.recovered:
         log.warning(STORE.recovered)
     for old, new, appended_at in await asyncio.to_thread(pcap.rename_to_local_time, CAPTURE_DIR):
@@ -1581,53 +1791,61 @@ async def main() -> None:
     except OSError as e:
         log.warning("Could not keep Zigbee Studio's key in %s: %s", studio.KEY_FILE, e)
     if STUDIO_KEY:
-        log.info("Zigbee Studio may read devices, health and live frames and set up the floor maps (key in %s)",
-                 studio.KEY_FILE)
+        log.info("Zigbee Studio may read devices, health and live frames and set up the floor maps (key in %s)", studio.KEY_FILE)
     app = web.Application(middlewares=[ingress_only, errors], client_max_size=24 * 1024 * 1024)  # firmware, floor plans
-    app.add_routes([
-        web.get("/", page),
-        web.get("/static/{name}", static_file),
-        web.get("/api/status", api_status),
-        web.get("/api/overview", api_overview),
-        web.get("/api/devices", api_devices),
-        web.get("/api/device/{addr}", api_device),
-        web.get("/api/device/{addr}/hours", api_device_hours),
-        web.get("/api/mesh", api_mesh),
-        web.get("/api/networks", api_networks),
-        web.get("/api/live", api_live),
-        web.get("/api/captures", api_captures),
-        web.get("/api/decode", api_decode),
-        web.get("/api/frame", api_frame),
-        web.post("/api/channel", api_channel),
-        web.get("/api/sniffer", api_sniffer),
-        web.post("/api/sniffer/moved", api_sniffer_moved),
-        web.post("/api/firmware/inspect", api_firmware_inspect),
-        web.post("/api/firmware/{target}", api_firmware_flash),
-        web.post("/api/ping/{addr}", api_ping),
-        web.get("/api/trace/{addr}", api_trace),
-        web.get("/api/map", api_map),
-        web.post("/api/map/floors", api_map_floor_add),
-        web.post("/api/map/floors/{fid}", api_map_floor_update),
-        web.delete("/api/map/floors/{fid}", api_map_floor_delete),
-        web.post("/api/map/floors/{fid}/image", api_map_image_put),
-        web.get("/api/map/floors/{fid}/image", api_map_image),
-        web.post("/api/map/positions", api_map_positions),
-        web.get("/api/map/coverage", api_map_coverage),
-        web.get("/download/{rel:.+}", download),
-        web.get("/decoded/{rel:.+}", download_decoded),
-    ])
+    app.add_routes(
+        [
+            web.get("/", page),
+            web.get("/static/{name}", static_file),
+            web.get("/api/status", api_status),
+            web.get("/api/overview", api_overview),
+            web.get("/api/devices", api_devices),
+            web.get("/api/device/{addr}", api_device),
+            web.get("/api/device/{addr}/hours", api_device_hours),
+            web.get("/api/mesh", api_mesh),
+            web.get("/api/networks", api_networks),
+            web.get("/api/live", api_live),
+            web.get("/api/captures", api_captures),
+            web.get("/api/decode", api_decode),
+            web.get("/api/frame", api_frame),
+            web.post("/api/channel", api_channel),
+            web.get("/api/sniffer", api_sniffer),
+            web.post("/api/sniffer/moved", api_sniffer_moved),
+            web.post("/api/firmware/inspect", api_firmware_inspect),
+            web.post("/api/firmware/{target}", api_firmware_flash),
+            web.post("/api/ping/{addr}", api_ping),
+            web.get("/api/trace/{addr}", api_trace),
+            web.get("/api/map", api_map),
+            web.post("/api/map/floors", api_map_floor_add),
+            web.post("/api/map/floors/{fid}", api_map_floor_update),
+            web.delete("/api/map/floors/{fid}", api_map_floor_delete),
+            web.post("/api/map/floors/{fid}/image", api_map_image_put),
+            web.get("/api/map/floors/{fid}/image", api_map_image),
+            web.post("/api/map/positions", api_map_positions),
+            web.get("/api/map/coverage", api_map_coverage),
+            web.get("/download/{rel:.+}", download),
+            web.get("/decoded/{rel:.+}", download_decoded),
+        ]
+    )
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, BIND, WEB_PORT).start()
     live = await asyncio.start_server(live_pcap_client, BIND, LIVE_PORT)
-    log.info("Web page on :%d (ingress), live Wireshark stream on :%d, captures in %s, history in %s",
-             WEB_PORT, LIVE_PORT, CAPTURE_DIR, DATA_DIR / "history.db")
-    tasks = [("catch-up", catch_up, False), ("history", flusher, True), ("decoder", decoder, True),
-             ("housekeeping", housekeeping, True), ("ticker", ticker, True), ("Home Assistant", ha_publisher, True),
-             ("HA events", HA.run_events, True), ("Wireshark stream", live.serve_forever, True)]
+    log.info(
+        "Web page on :%d (ingress), live Wireshark stream on :%d, captures in %s, history in %s", WEB_PORT, LIVE_PORT, CAPTURE_DIR, DATA_DIR / "history.db"
+    )
+    tasks = [
+        ("catch-up", catch_up, False),
+        ("history", flusher, True),
+        ("decoder", decoder, True),
+        ("housekeeping", housekeeping, True),
+        ("ticker", ticker, True),
+        ("Home Assistant", ha_publisher, True),
+        ("HA events", HA.run_events, True),
+        ("Wireshark stream", live.serve_forever, True),
+    ]
     for sn in SNIFFERS:
-        tasks += [(f"sniffer {sn.name}", lambda sn=sn: sn.run(S.ready, PCAP.flush), True),
-                  (f"bridge status {sn.name}", sn.web.run, True)]
+        tasks += [(f"sniffer {sn.name}", lambda sn=sn: sn.run(S.ready, PCAP.flush), True), (f"bridge status {sn.name}", sn.web.run, True)]
     await asyncio.gather(*(supervise(name, fn, again) for name, fn, again in tasks))
 
 
@@ -1643,7 +1861,7 @@ async def supervise(name: str, fn, again: bool) -> None:
             log.warning("The %s task ended; starting it again", name)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("The %s task failed; starting it again in %d s", name, delay)
         await asyncio.sleep(delay)
         delay = min(delay * 2, 60)

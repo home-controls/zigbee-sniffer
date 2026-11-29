@@ -28,32 +28,66 @@ def test_a_short_or_empty_key_file_is_replaced(tmp_path):
 
 def test_studio_reads_what_its_pages_need():
     k = "k" * 43
-    for path in ("/api/status", "/api/overview", "/api/devices", "/api/device/0x072f", "/api/device/0xABCD",
-                 "/api/mesh", "/api/live", "/api/map", "/api/map/coverage", "/api/map/floors/f1/image"):
+    for path in (
+        "/api/status",
+        "/api/overview",
+        "/api/devices",
+        "/api/device/0x072f",
+        "/api/device/0xABCD",
+        "/api/mesh",
+        "/api/live",
+        "/api/map",
+        "/api/map/coverage",
+        "/api/map/floors/f1/image",
+    ):
         assert studio.allowed("GET", path, k, k), path
 
 
 def test_studio_sets_up_the_floor_maps():
     k = "k" * 43
-    for method, path in (("POST", "/api/map/floors"), ("POST", "/api/map/floors/1a2b3c4d"),
-                         ("DELETE", "/api/map/floors/1a2b3c4d"), ("POST", "/api/map/floors/1a2b3c4d/image"),
-                         ("POST", "/api/map/positions")):
+    for method, path in (
+        ("POST", "/api/map/floors"),
+        ("POST", "/api/map/floors/1a2b3c4d"),
+        ("DELETE", "/api/map/floors/1a2b3c4d"),
+        ("POST", "/api/map/floors/1a2b3c4d/image"),
+        ("POST", "/api/map/positions"),
+    ):
         assert studio.allowed(method, path, k, k), (method, path)
 
 
 def test_nothing_else_that_changes_decodes_or_downloads():
     k = "k" * 43
-    for method, path in (("POST", "/api/channel"), ("POST", "/api/ping/0x072f"), ("POST", "/api/firmware/radio"),
-                         ("POST", "/api/sniffer/moved"), ("POST", "/api/device/0x072f"), ("POST", "/api/map"),
-                         ("POST", "/api/map/coverage"), ("DELETE", "/api/map/positions"), ("DELETE", "/api/map/floors"),
-                         ("PUT", "/api/map/positions"), ("PATCH", "/api/map/floors/f1"),
-                         ("DELETE", "/api/map/floors/f1/image"), ("POST", "/api/map/floors/f1/../../channel"),
-                         ("POST", "/api/map/floors/f1/image/x"), ("POST", "/api/map/positions/"),
-                         ("GET", "/api/decode"), ("GET", "/api/frame"), ("GET", "/api/captures"),
-                         ("GET", "/api/trace/0x072f"), ("GET", "/api/sniffer"), ("GET", "/api/device/0x072f/hours"),
-                         ("GET", "/download/2026-11-19/zigbee_2026-11-19_22.pcap"), ("GET", "/decoded/x"),
-                         ("GET", "/"), ("GET", "/static/app.js"), ("GET", "/api/device/0x072f/../../decode"),
-                         ("GET", "/api/status/"), ("GET", "/api/statusx"), ("GET", "/api/map/positions")):
+    for method, path in (
+        ("POST", "/api/channel"),
+        ("POST", "/api/ping/0x072f"),
+        ("POST", "/api/firmware/radio"),
+        ("POST", "/api/sniffer/moved"),
+        ("POST", "/api/device/0x072f"),
+        ("POST", "/api/map"),
+        ("POST", "/api/map/coverage"),
+        ("DELETE", "/api/map/positions"),
+        ("DELETE", "/api/map/floors"),
+        ("PUT", "/api/map/positions"),
+        ("PATCH", "/api/map/floors/f1"),
+        ("DELETE", "/api/map/floors/f1/image"),
+        ("POST", "/api/map/floors/f1/../../channel"),
+        ("POST", "/api/map/floors/f1/image/x"),
+        ("POST", "/api/map/positions/"),
+        ("GET", "/api/decode"),
+        ("GET", "/api/frame"),
+        ("GET", "/api/captures"),
+        ("GET", "/api/trace/0x072f"),
+        ("GET", "/api/sniffer"),
+        ("GET", "/api/device/0x072f/hours"),
+        ("GET", "/download/2026-11-19/zigbee_2026-11-19_22.pcap"),
+        ("GET", "/decoded/x"),
+        ("GET", "/"),
+        ("GET", "/static/app.js"),
+        ("GET", "/api/device/0x072f/../../decode"),
+        ("GET", "/api/status/"),
+        ("GET", "/api/statusx"),
+        ("GET", "/api/map/positions"),
+    ):
         assert not studio.allowed(method, path, k, k), (method, path)
 
 

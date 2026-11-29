@@ -45,7 +45,7 @@ def test_one_sniffer_rmse_is_honest():
         samples = house(seed, ONE)
         m = mapping.fit(samples)
         assert m["ok"] and m["devices_with_strength"] == 0 and m["offsets"] == {}
-        true_spread = math.sqrt(SIGMA_A ** 2 + NOISE ** 2)
+        true_spread = math.sqrt(SIGMA_A**2 + NOISE**2)
         assert m["rmse"] >= 0.75 * true_spread, (seed, m["rmse"])
 
 

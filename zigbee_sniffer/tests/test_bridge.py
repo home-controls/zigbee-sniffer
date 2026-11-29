@@ -10,8 +10,15 @@ def app_desc(version: str, project: str) -> bytes:
     """esp_app_desc_t: magic, secure_version, reserved, version[32], project_name[32], time[16],
     date[16], idf_ver[32], ..."""
     pad = lambda s, n: s.encode().ljust(n, b"\0")
-    desc = struct.pack("<II", bridge.APP_DESC_MAGIC, 0) + bytes(8) + pad(version, 32) + pad(project, 32) \
-        + pad("12:00:00", 16) + pad("Nov  7 2026", 16) + pad("v5.5.6", 32)
+    desc = (
+        struct.pack("<II", bridge.APP_DESC_MAGIC, 0)
+        + bytes(8)
+        + pad(version, 32)
+        + pad(project, 32)
+        + pad("12:00:00", 16)
+        + pad("Nov  7 2026", 16)
+        + pad("v5.5.6", 32)
+    )
     return desc.ljust(256, b"\0")
 
 

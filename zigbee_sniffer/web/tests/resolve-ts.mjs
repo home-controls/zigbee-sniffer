@@ -3,12 +3,12 @@
 // (Node strips the types itself; only plain .ts modules, no JSX, are tested this way.)
 
 export async function resolve(specifier, context, next) {
-  if ((specifier.startsWith("./") || specifier.startsWith("../")) && !/\.[cm]?[jt]sx?$/.test(specifier)) {
-    try {
-      return await next(`${specifier}.ts`, context);
-    } catch {
-      /* not a .ts file: let Node say what's missing */
+    if ((specifier.startsWith("./") || specifier.startsWith("../")) && !/\.[cm]?[jt]sx?$/.test(specifier)) {
+        try {
+            return await next(`${specifier}.ts`, context);
+        } catch {
+            /* not a .ts file: let Node say what's missing */
+        }
     }
-  }
-  return next(specifier, context);
+    return next(specifier, context);
 }

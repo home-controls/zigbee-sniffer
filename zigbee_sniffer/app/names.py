@@ -5,8 +5,8 @@ never logged, shown, or sent anywhere.
 """
 
 import json
-import os
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -69,9 +69,12 @@ def load_z2m_updates() -> dict[str, dict]:
             for ieee, st in raw.items():
                 u = st.get("update") if isinstance(st, dict) else None
                 if isinstance(u, dict) and (u.get("installed_version") is not None or u.get("state")):
-                    out[ieee.lower()] = {"state": u.get("state"), "installed": u.get("installed_version"),
-                                         "latest": u.get("latest_version"),
-                                         "notes": str(u.get("latest_release_notes") or "")[:120] or None}
+                    out[ieee.lower()] = {
+                        "state": u.get("state"),
+                        "installed": u.get("installed_version"),
+                        "latest": u.get("latest_version"),
+                        "notes": str(u.get("latest_release_notes") or "")[:120] or None,
+                    }
             _updates.update(mtime=mtime, data=out)
     except (OSError, ValueError, AttributeError) as e:
         log.debug("Can't read Zigbee2MQTT state.json: %s", e)
@@ -150,8 +153,7 @@ class Names:
 
     def reload(self) -> None:
         cfg = load_z2m_config()
-        friendly = {str(k).lower(): (v if isinstance(v, dict) else {}).get("friendly_name", k)
-                    for k, v in (cfg.get("devices") or {}).items()}
+        friendly = {str(k).lower(): (v if isinstance(v, dict) else {}).get("friendly_name", k) for k, v in (cfg.get("devices") or {}).items()}
         by_nwk: dict[int, str] = {0: "Coordinator"}
         by_ieee: dict[str, str] = {}
         devices: dict[str, dict] = {}
@@ -173,8 +175,12 @@ class Names:
                     by_nwk[nwk] = name
                     nwk_ieee[nwk] = ieee
                 devices[ieee] = {
-                    "name": name, "ieee": ieee, "type": kind, "model": d.get("modelId") or "",
-                    "vendor": d.get("manufName") or "", "power": d.get("powerSource") or "",
+                    "name": name,
+                    "ieee": ieee,
+                    "type": kind,
+                    "model": d.get("modelId") or "",
+                    "vendor": d.get("manufName") or "",
+                    "power": d.get("powerSource") or "",
                     "nwk": f"0x{nwk:04x}" if isinstance(nwk, int) else "",
                 }
         except OSError as e:
@@ -189,8 +195,7 @@ class Names:
             added = sorted(by_ieee[i] for i in by_ieee.keys() - old.keys())
             removed = sorted(old[i] for i in old.keys() - by_ieee.keys())
             renamed = sorted(f"{old[i]} -> {by_ieee[i]}" for i in by_ieee.keys() & old.keys() if old[i] != by_ieee[i])
-            parts = [f"{label}: {', '.join(names)}" for label, names in
-                     (("added", added), ("removed", removed), ("renamed", renamed)) if names]
+            parts = [f"{label}: {', '.join(names)}" for label, names in (("added", added), ("removed", removed), ("renamed", renamed)) if names]
             log.info("Device names changed (%d now); %s", len(by_ieee), "; ".join(parts))
 
     def learn(self, short: str, ieee: str) -> None:

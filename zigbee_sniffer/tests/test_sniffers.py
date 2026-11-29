@@ -1,9 +1,8 @@
 import json
 import random
 
-import pytest
-
 import proto
+import pytest
 import sniffers
 from zbs_helpers import Clock, frame_at, mac_data
 
@@ -21,9 +20,7 @@ def clock(monkeypatch):
 @pytest.fixture
 def sniffer():
     got = []
-    sn = sniffers.Sniffer("main", "Main", "", 6638, 80,
-                          lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late, psdu)),
-                          lambda ts, n: None, lambda: 25)
+    sn = sniffers.Sniffer("main", "Main", "", 6638, 80, lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late, psdu)), lambda ts, n: None, lambda: 25)
     sn.got = got
     return sn
 
@@ -152,9 +149,11 @@ def test_a_bad_message_does_not_end_the_link(monkeypatch):
         got.append(psdu)
 
     sn = sniffers.Sniffer("main", "Main", "127.0.0.1", 6638, 80, on_frame, lambda ts, n: None, lambda: 21)
-    data = (proto.encode(proto.T_HELLO, b'{"bridge": "0.3.5", "bridge_us": 3600000000, "backlog_bytes": 0}')
-            + proto.encode(proto.T_FRAME_AT, frame_at(3_600_000_100, b"first"))
-            + proto.encode(proto.T_FRAME_AT, frame_at(3_600_000_200, b"second")))
+    data = (
+        proto.encode(proto.T_HELLO, b'{"bridge": "0.3.5", "bridge_us": 3600000000, "backlog_bytes": 0}')
+        + proto.encode(proto.T_FRAME_AT, frame_at(3_600_000_100, b"first"))
+        + proto.encode(proto.T_FRAME_AT, frame_at(3_600_000_200, b"second"))
+    )
     writer = FakeWriter()
 
     async def scenario():

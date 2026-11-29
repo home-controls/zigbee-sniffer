@@ -46,9 +46,9 @@ With one sniffer there is nothing to match: frames go straight through, with no 
 
 import collections
 import hashlib
-import logging
 import heapq
 import itertools
+import logging
 import time
 
 WINDOW_S = 0.25  # match window while the copies' timing is unknown
@@ -91,8 +91,22 @@ def frame_key(psdu: bytes) -> bytes:
 class Tx:
     """One transmission and the sniffers that heard it: copies = [(sniffer id, rssi, lqi)]."""
 
-    __slots__ = ("ts", "channel", "psdu", "key", "copies", "at", "late", "src", "n", "arrived", "pending", "ref", "solo",
-                 "raw")
+    __slots__ = (
+        "arrived",
+        "at",
+        "channel",
+        "copies",
+        "key",
+        "late",
+        "n",
+        "pending",
+        "psdu",
+        "raw",
+        "ref",
+        "solo",
+        "src",
+        "ts",
+    )
 
     def __init__(self, ts, channel, psdu, key, copy, late, n=0, arrived=0.0):
         self.ts, self.channel, self.psdu, self.key = ts, channel, psdu, key
@@ -260,8 +274,7 @@ class Merger:
         out = {}
         for sid, rs in by.items():
             rs.sort()
-            out[sid] = {"n": len(rs), "p50_ms": round(rs[len(rs) // 2] * 1000, 2),
-                        "p95_ms": round(rs[int(0.95 * (len(rs) - 1))] * 1000, 2)}
+            out[sid] = {"n": len(rs), "p50_ms": round(rs[len(rs) // 2] * 1000, 2), "p95_ms": round(rs[int(0.95 * (len(rs) - 1))] * 1000, 2)}
         return {"window_ms": round(self._win * 1000, 1), "by_sniffer": out}
 
     def _learn_skew(self, sid: str, ts: float, tx: Tx) -> None:
@@ -293,8 +306,7 @@ class Merger:
 
     # ------------------------------------------------------------ frames
 
-    def add(self, sid: str, ts: float, channel: int, rssi: int, lqi: int, psdu: bytes, late: bool,
-            arrival: float | None = None) -> None:
+    def add(self, sid: str, ts: float, channel: int, rssi: int, lqi: int, psdu: bytes, late: bool, arrival: float | None = None) -> None:
         if not self.several:
             self.emit(Tx(ts, channel, psdu, b"", (sid, rssi, lqi), late))
             return
@@ -442,7 +454,11 @@ class Merger:
         return len(rows)
 
     def status(self) -> dict:
-        return {"waiting_for": self.waiting[0] if self.waiting else None,
-                "behind_s": self.waiting[1] if self.waiting else None,
-                "window_ms": round(self._win * 1000, 1), "pending": len(self._pending), "seeded": self.seeded,
-                "repaired": self.repaired}
+        return {
+            "waiting_for": self.waiting[0] if self.waiting else None,
+            "behind_s": self.waiting[1] if self.waiting else None,
+            "window_ms": round(self._win * 1000, 1),
+            "pending": len(self._pending),
+            "seeded": self.seeded,
+            "repaired": self.repaired,
+        }

@@ -33,13 +33,10 @@ MSG_WINDOW_S = 5.0  # relays of one message arrive within about a second; the NW
 ADDRESS_CONFIRM = 3  # frames that must agree before a short<->IEEE change is believed (one bad frame isn't enough)
 BROADCAST = {"0xffff", "0xfffd", "0xfffc", "0xfffb"}
 
-DEV_FIELDS = ("tx", "rssi_sum", "rssi_min", "rssi_max", "lqi_sum", "uni", "retry", "relay", "poll", "msgs",
-              "rx", "noack", "air")
-NET_FIELDS = ("ours", "others", "unnamed", "air_ours", "air_all", "uni", "retry", "noack", "bcast", "scans",
-              "dropped")
+DEV_FIELDS = ("tx", "rssi_sum", "rssi_min", "rssi_max", "lqi_sum", "uni", "retry", "relay", "poll", "msgs", "rx", "noack", "air")
+NET_FIELDS = ("ours", "others", "unnamed", "air_ours", "air_all", "uni", "retry", "noack", "bcast", "scans", "dropped")
 (TX, RSSI_SUM, RSSI_MIN, RSSI_MAX, LQI_SUM, UNI, RETRY, RELAY, POLL, MSGS, RX, NOACK, AIR) = range(len(DEV_FIELDS))
-(N_OURS, N_OTHERS, N_UNNAMED, N_AIR_OURS, N_AIR_ALL, N_UNI, N_RETRY, N_NOACK, N_BCAST, N_SCANS,
- N_DROPPED) = range(len(NET_FIELDS))
+(N_OURS, N_OTHERS, N_UNNAMED, N_AIR_OURS, N_AIR_ALL, N_UNI, N_RETRY, N_NOACK, N_BCAST, N_SCANS, N_DROPPED) = range(len(NET_FIELDS))
 
 
 def unicast(addr: str | None) -> bool:
@@ -124,9 +121,18 @@ class Analyzer:
             self.batch.net_rec(int(ts // 60) * 60)[N_DROPPED] += n
 
     def _event(self, ts, kind, addr="", other="", ieee="", detail="", ref=None) -> None:
-        self.batch.events.append({"ts": ts, "kind": kind, "addr": addr or "", "other": other or "",
-                                  "ieee": ieee or "", "detail": detail, "file": ref[0] if ref else "",
-                                  "n": ref[1] if ref else 0})
+        self.batch.events.append(
+            {
+                "ts": ts,
+                "kind": kind,
+                "addr": addr or "",
+                "other": other or "",
+                "ieee": ieee or "",
+                "detail": detail,
+                "file": ref[0] if ref else "",
+                "n": ref[1] if ref else 0,
+            }
+        )
 
     def _learn(self, short: str, ieee: str, ts: float, ref) -> None:
         b = self.batch
@@ -261,8 +267,9 @@ class Analyzer:
         elif cmd == 2 and dst:
             status = m.get("assoc_status")
             text = f"was given {m.get('assoc_addr')}" if status == 0 else f"was refused (status {status})"
-            self._event(ts, "association_response", m.get("assoc_addr") if status == 0 else dst, src,
-                        dst if len(dst or "") == 18 else "", f"joined: {text}", ref)
+            self._event(
+                ts, "association_response", m.get("assoc_addr") if status == 0 else dst, src, dst if len(dst or "") == 18 else "", f"joined: {text}", ref
+            )
         elif cmd == 6 and src:
             self._event(ts, "orphan", src, "", src, "lost its parent and is looking for it", ref)
 

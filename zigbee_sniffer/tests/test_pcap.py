@@ -147,6 +147,7 @@ def test_only_date_folders_hold_captures(tmp_path):
     """0.6.3 took a backup folder's copy of an hour (.repair-backup-.../zigbee_..._10.pcap) for a
     misnamed capture at startup and appended it to the live file of that hour."""
     import time as _t
+
     ts = _t.mktime(_t.strptime("2026-11-21_10:30", "%Y-%m-%d_%H:%M"))
     live = pcap.path_for(tmp_path, ts)
     live.parent.mkdir(parents=True)
