@@ -1,10 +1,9 @@
 import asyncio
 
-import pytest
-
 import decode
 import names as names_mod
 import pcap
+import pytest
 from zbs_helpers import PAN, ack, mac_data, nwk
 
 T = 1_800_000_000.0
@@ -19,7 +18,7 @@ class FakeTshark:
         self.fail = False
         self.calls = 0
 
-    async def fields(self, path, fields, dfilter="", occurrence="a", background=False, timeout=300):
+    async def fields(self, path, fields, dfilter="", occurrence="a", background=False, timeout=300):  # noqa: ASYNC109 - Tshark.fields' signature
         self.calls += 1
         if self.fail:
             return None

@@ -29,15 +29,13 @@ rnd_lag = random.Random(13)
 HEAR_DBM = -100  # a bridge hears nothing weaker (--hear-dbm: higher, so each hears only part of the house)
 POS = {0x0000: (0, 10.0, 6.0)}
 STRENGTH = {}
-for i, (addr, name, kind, *_r) in enumerate(DEVS):
+for i, (addr, _name, _kind, *_r) in enumerate(DEVS):
     if addr != 0x0000:
         POS[addr] = (i % 2, rnd.uniform(1, W_M - 1), rnd.uniform(1, H_M - 1))
     STRENGTH[addr] = rnd.gauss(-40, 4)
 SNIFFERS = [
-    {"id": "main", "name": "Main", "port": 6638, "http": 8080, "pos": (0, 4.0, 3.0), "offset_us": 10_000_000, "drops": False,
-     "gain": 0.0},
-    {"id": "upstairs", "name": "Upstairs", "port": 6639, "http": 8081, "pos": (1, 15.0, 8.0), "offset_us": 77_000_000, "drops": True,
-     "gain": 0.0},
+    {"id": "main", "name": "Main", "port": 6638, "http": 8080, "pos": (0, 4.0, 3.0), "offset_us": 10_000_000, "drops": False, "gain": 0.0},
+    {"id": "upstairs", "name": "Upstairs", "port": 6639, "http": 8081, "pos": (1, 15.0, 8.0), "offset_us": 77_000_000, "drops": True, "gain": 0.0},
 ]
 
 
@@ -49,7 +47,7 @@ def rssi_at(sender, sn) -> int | None:
     floors = abs(lv - slv)
     d = max(0.5, math.sqrt((x - sx) ** 2 + (y - sy) ** 2 + (floors * FLOOR_H) ** 2))
     r = STRENGTH[sender] - 27 * math.log10(d) - 13 * floors + sn["gain"] + rnd.gauss(0, 2.5)
-    return int(round(r)) if r > HEAR_DBM else None
+    return round(r) if r > HEAR_DBM else None
 
 
 class HouseNet(Net):
@@ -84,8 +82,12 @@ class FakeBridge:
         if time.time() < self.down_until:
             writer.close()
             return
-        writer.write(proto.encode(proto.T_HELLO, json.dumps({"bridge": f"sim-{self.cfg['id']}", "bridge_us": self.bus(time.time()),
-                                                             "backlog_bytes": len(self.buffer) * 50}).encode()))
+        writer.write(
+            proto.encode(
+                proto.T_HELLO,
+                json.dumps({"bridge": f"sim-{self.cfg['id']}", "bridge_us": self.bus(time.time()), "backlog_bytes": len(self.buffer) * 50}).encode(),
+            )
+        )
         self.clients[writer] = "pending"
         loop = asyncio.get_running_loop()
         dec, mode, deadline = proto.Decoder(), "plain", loop.time() + 3
@@ -97,7 +99,7 @@ class FakeBridge:
                 for t, pl in dec.feed(data):
                     if t == 0x12 and len(pl) >= 4 and struct.unpack("<I", pl[:4])[0] & 1:
                         mode = "at"
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
         if mode == "at":
             for fr in self.buffer:
@@ -118,14 +120,31 @@ class FakeBridge:
         except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             writer.close()
             return
-        text = json.dumps({"bridge": "0.3.5+devkitc", "bridge_firmware": "confirmed", "bridge_partition": "ota_0",
-                           "radio": "0.2.2", "radio_firmware": "confirmed", "radio_link": True,
-                           "wifi_rssi": -52 if self.cfg["id"] == "main" else -71, "wifi_channel": 11,
-                           "wifi_ap": "22:0b:8b:32:a4:79", "uptime_s": int(time.monotonic() - self.start_mono),
-                           "ha_connected": bool(self.clients), "client": "buffered", "psram_bytes": 8388608,
-                           "buffer_bytes": 6291456, "backlog_bytes": len(self.buffer) * 50, "buffer_full_drops": 0,
-                           "live_only_skips": 0, "uart_frames": self.frames, "uart_crc_errors": 0, "updates": True,
-                           "last_update": "none since boot"}).encode()
+        text = json.dumps(
+            {
+                "bridge": "0.3.5+devkitc",
+                "bridge_firmware": "confirmed",
+                "bridge_partition": "ota_0",
+                "radio": "0.2.2",
+                "radio_firmware": "confirmed",
+                "radio_link": True,
+                "wifi_rssi": -52 if self.cfg["id"] == "main" else -71,
+                "wifi_channel": 11,
+                "wifi_ap": "22:0b:8b:32:a4:79",
+                "uptime_s": int(time.monotonic() - self.start_mono),
+                "ha_connected": bool(self.clients),
+                "client": "buffered",
+                "psram_bytes": 8388608,
+                "buffer_bytes": 6291456,
+                "backlog_bytes": len(self.buffer) * 50,
+                "buffer_full_drops": 0,
+                "live_only_skips": 0,
+                "uart_frames": self.frames,
+                "uart_crc_errors": 0,
+                "updates": True,
+                "last_update": "none since boot",
+            }
+        ).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(text) + text)
         await writer.drain()
         writer.close()
@@ -202,10 +221,10 @@ def main():
     ap.add_argument("--drop-every", type=float, default=0)
     ap.add_argument("--down", type=float, default=20)
     ap.add_argument("--up-gain", type=float, default=0, help="dB the upstairs bridge's antenna hears louder than main's")
-    ap.add_argument("--jitter-ms", type=float, default=0,
-                    help="each bridge's frames reach the app up to this many ms late (< 50), so either copy can come first")
-    ap.add_argument("--hear-dbm", type=float, default=-100,
-                    help="a bridge hears nothing weaker; around -80 each hears ~80%% and some frames only one hears")
+    ap.add_argument(
+        "--jitter-ms", type=float, default=0, help="each bridge's frames reach the app up to this many ms late (< 50), so either copy can come first"
+    )
+    ap.add_argument("--hear-dbm", type=float, default=-100, help="a bridge hears nothing weaker; around -80 each hears ~80%% and some frames only one hears")
     args = ap.parse_args()
     args.jitter_ms = max(0.0, min(args.jitter_ms, 45.0))
     global HEAR_DBM
@@ -215,14 +234,31 @@ def main():
     write_z2m(args.root / "z2m")
     data = args.root / "data"
     data.mkdir(parents=True, exist_ok=True)
-    (data / "options.json").write_text(json.dumps({
-        "sniffer_host": "127.0.0.1", "sniffer_port": 6638, "sniffer_name": "Main", "channel": 25, "retention_days": 7,
-        "max_storage_mb": 2000, "decode": True, "update_token": "devtoken",
-        "more_sniffers": [{"name": "Upstairs", "host": "127.0.0.1", "port": 6639, "http_port": 8081}]}))
-    (args.root / "positions.json").write_text(json.dumps({
-        "size_m": [W_M, H_M], "floor_height_m": FLOOR_H,
-        "devices": {"0x" + ieee_of(a): {"level": p[0], "x": p[1] / W_M, "y": p[2] / H_M} for a, p in POS.items()},
-        "sniffers": {s["id"]: {"level": s["pos"][0], "x": s["pos"][1] / W_M, "y": s["pos"][2] / H_M} for s in SNIFFERS}}))
+    (data / "options.json").write_text(
+        json.dumps(
+            {
+                "sniffer_host": "127.0.0.1",
+                "sniffer_port": 6638,
+                "sniffer_name": "Main",
+                "channel": 25,
+                "retention_days": 7,
+                "max_storage_mb": 2000,
+                "decode": True,
+                "update_token": "devtoken",
+                "more_sniffers": [{"name": "Upstairs", "host": "127.0.0.1", "port": 6639, "http_port": 8081}],
+            }
+        )
+    )
+    (args.root / "positions.json").write_text(
+        json.dumps(
+            {
+                "size_m": [W_M, H_M],
+                "floor_height_m": FLOOR_H,
+                "devices": {"0x" + ieee_of(a): {"level": p[0], "x": p[1] / W_M, "y": p[2] / H_M} for a, p in POS.items()},
+                "sniffers": {s["id"]: {"level": s["pos"][0], "x": s["pos"][1] / W_M, "y": s["pos"][2] / H_M} for s in SNIFFERS},
+            }
+        )
+    )
     now = time.time()
     net = HouseNet(now - args.backfill * 3600)
     if args.backfill:

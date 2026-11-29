@@ -16,8 +16,7 @@ REL = "2027-01-15/zigbee_2027-01-15_08.pcap"
 def health(**kw):
     r = [0, 0, 0, 0, None, None, 0, 0, 0, 0, 0, 0]
     for k, v in kw.items():
-        r[("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc",
-           "heard", "solo", "total").index(k)] = v
+        r[("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc", "heard", "solo", "total").index(k)] = v
     return r
 
 
@@ -38,27 +37,33 @@ def test_forget_takes_a_files_hour_out_and_keeps_what_didnt_come_from_captures(s
         b.files[rel] = (5000, 50)
         b.events.append(ev(hour + 70, "device_announce", "0x1111", file=rel, n=12))
         store.write(b)
-        store.write_sniffer({("sniffer_2", hour + 60): health(up_s=60, rssi_sum=-700, rssi_n=10, rssi_min=-75,
-                                                               rssi_max=-65, heard=9, solo=2, total=11)},
-                            [ev(hour + 80, "z2m_restart", "z2m")])
+        store.write_sniffer(
+            {("sniffer_2", hour + 60): health(up_s=60, rssi_sum=-700, rssi_n=10, rssi_min=-75, rssi_max=-65, heard=9, solo=2, total=11)},
+            [ev(hour + 80, "z2m_restart", "z2m")],
+        )
     store.forget([(REL, H)])
 
     assert one(store, "SELECT minute FROM dev_min") == [(H + 3660,)]
     assert one(store, "SELECT minute, ours, dropped FROM net_min ORDER BY minute") == [
-        (H + 60, 0, 3), (H + 3660, 7, 3), (H + 3720, 2, 0)]  # the bridges' drops stay
+        (H + 60, 0, 3),
+        (H + 3660, 7, 3),
+        (H + 3720, 2, 0),
+    ]  # the bridges' drops stay
     assert one(store, "SELECT hour FROM hops") == [(H + 3600,)]
     assert one(store, "SELECT hour FROM link_tx") == [(H + 3600,)]
     assert one(store, "SELECT minute FROM dev_sniffer_min") == [(H + 3660,)]
-    assert one(store, "SELECT kind, ts FROM events ORDER BY ts") == [
-        ("z2m_restart", H + 80), ("device_announce", H + 3670), ("z2m_restart", H + 3680)]
-    assert one(store, "SELECT minute, up_s, rssi_n, rssi_min, heard, solo, total FROM sniffer_health "
-                      "ORDER BY minute") == [(H + 60, 60, 10, -75, 0, 0, 0), (H + 3660, 60, 10, -75, 9, 2, 11)]
+    assert one(store, "SELECT kind, ts FROM events ORDER BY ts") == [("z2m_restart", H + 80), ("device_announce", H + 3670), ("z2m_restart", H + 3680)]
+    assert one(store, "SELECT minute, up_s, rssi_n, rssi_min, heard, solo, total FROM sniffer_health ORDER BY minute") == [
+        (H + 60, 60, 10, -75, 0, 0, 0),
+        (H + 3660, 60, 10, -75, 9, 2, 11),
+    ]
     assert store.file(REL) is None and store.file("2027-01-15/zigbee_2027-01-15_09.pcap")["frames"] == 50
 
 
 def test_connected_minutes(store):  # noqa: F811
-    store.write_sniffer({("main", H): health(up_s=60), ("sniffer_2", H): health(up_s=12),
-                         ("sniffer_2", H + 60): health(crc=1), ("main", H + 3600): health(up_s=60)}, [])
+    store.write_sniffer(
+        {("main", H): health(up_s=60), ("sniffer_2", H): health(up_s=12), ("sniffer_2", H + 60): health(crc=1), ("main", H + 3600): health(up_s=60)}, []
+    )
     assert store.connected_minutes(H, H + 3600) == {H: {"main", "sniffer_2"}}
 
 
@@ -74,8 +79,7 @@ def test_a_request_takes_the_old_counts_out_once_and_ends_when_done(tmp_path, ca
     (tmp_path / REL).parent.mkdir()
     pcap.write_file(tmp_path / REL, [])
     (tmp_path / "2027-01-15" / "notes.pcap").write_bytes(b"")
-    (tmp_path / recount.REQUEST).write_text(json.dumps(
-        {"files": [REL, "2027-01-15/zigbee_2027-01-15_09.pcap", "2027-01-15/notes.pcap"], "reason": "repaired"}))
+    (tmp_path / recount.REQUEST).write_text(json.dumps({"files": [REL, "2027-01-15/zigbee_2027-01-15_09.pcap", "2027-01-15/notes.pcap"], "reason": "repaired"}))
     fs = FakeStore()
     start = time.mktime(time.strptime("2027-01-15_08", "%Y-%m-%d_%H"))
     with caplog.at_level(logging.INFO):

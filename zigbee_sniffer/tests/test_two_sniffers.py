@@ -2,17 +2,17 @@
 its match window; which sniffers heard each stored frame; a device's signal per sniffer; each
 sniffer's antenna gain in the coverage model; sniffer marks on device charts."""
 
+import itertools
 import math
 import random
 import sqlite3
 import time
 
-import pytest
-
 import analysis
 import mapping
 import merge
 import pcap
+import pytest
 import report
 from analysis import Batch
 from store import Store
@@ -42,6 +42,7 @@ def data(seq, body=b"x", ack_req=True):
 
 
 # ---------------------------------------------------------------- the watermark
+
 
 def test_a_sniffer_back_with_its_buffer_holds_the_others_so_everything_goes_out_in_order():
     """b drops off at 99.5 and comes back at 105 with what it buffered meanwhile: a's frames from
@@ -125,11 +126,11 @@ def test_without_connection_events_the_merger_behaves_as_before():
 
 # ---------------------------------------------------------------- after a restart
 
+
 def test_seeded_transmissions_absorb_a_backlog_from_before_the_restart():
     m, s = merger()
     f, a = data(9, b"seed"), ack(9)
-    n = m.seed([(1.0, data(1), ("old", 1)), (1000.0, f, ("2026-11-09/x.pcap", 7)),
-                (1000.002, a, ("2026-11-09/x.pcap", 8))], now=1000.5 + merge.MEMORY_S - 100)
+    n = m.seed([(1.0, data(1), ("old", 1)), (1000.0, f, ("2026-11-09/x.pcap", 7)), (1000.002, a, ("2026-11-09/x.pcap", 8))], now=1000.5 + merge.MEMORY_S - 100)
     assert n == 2  # the one older than the merger's memory is skipped
     now = 1000.0 + merge.MEMORY_S - 60
     m.link("b", True, now=now)
@@ -141,6 +142,7 @@ def test_seeded_transmissions_absorb_a_backlog_from_before_the_restart():
 
 
 # ---------------------------------------------------------------- the match window
+
 
 def test_window_narrows_once_copies_line_up_and_keeps_a_retry_apart():
     m, s = merger()
@@ -217,7 +219,7 @@ def test_a_burst_keeps_its_spacing_when_the_clock_pairing_steps(monkeypatch):
     sn.prime(msgs)
     for t_, p in msgs:
         sn.handle(t_, p)
-    assert [round(b - a, 4) for a, b in zip(got, got[1:])] == [0.005, 0.005]
+    assert [round(b - a, 4) for a, b in itertools.pairwise(got)] == [0.005, 0.005]
 
 
 def test_a_reconnect_reports_the_jump_from_the_last_pairing(monkeypatch):
@@ -253,7 +255,7 @@ def test_a_reconnect_reports_the_jump_from_the_last_pairing(monkeypatch):
 
 
 def json_hello(bridge_us: int) -> bytes:
-    return ('{"bridge_us": %d}' % bridge_us).encode()
+    return f'{{"bridge_us": {bridge_us}}}'.encode()
 
 
 def test_the_first_read_with_hello_and_buffered_frames_is_timed_from_the_hello(monkeypatch):
@@ -267,8 +269,10 @@ def test_the_first_read_with_hello_and_buffered_frames_is_timed_from_the_hello(m
     monkeypatch.setattr(sniffers, "time", clock)
     got = []
     sn = sniffers.Sniffer("a", "A", "h", 1, 80, lambda s_, ts, *rest: got.append(ts), lambda *a: None, lambda: 25)
-    msgs = [(proto.T_HELLO, b'{"bridge_us": 100000000}'),  # bridge time 100 s = our 2000.0
-            (proto.T_FRAME_AT, frame_at(81_000_000, data(1)))]  # heard at bridge time 81 s: 19 s ago
+    msgs = [
+        (proto.T_HELLO, b'{"bridge_us": 100000000}'),  # bridge time 100 s = our 2000.0
+        (proto.T_FRAME_AT, frame_at(81_000_000, data(1))),
+    ]  # heard at bridge time 81 s: 19 s ago
     sn.prime(msgs)
     for t_, p in msgs:
         sn.handle(t_, p)
@@ -302,6 +306,7 @@ def test_wide_window_before_learning_merges_copies_far_apart():
 
 # ---------------------------------------------------------------- which sniffers heard each stored frame
 
+
 def test_copies_file_round_trip_and_late_copies(tmp_path):
     w = pcap.RotatingPcap(tmp_path)
     t = time.time()
@@ -324,7 +329,7 @@ def test_copies_of_frames_a_crash_cut_off_are_dropped(tmp_path):
     w = pcap.RotatingPcap(tmp_path)
     t = time.time()
     for i in range(3):
-        rel, n, end = w.write(t + i * 0.01, pcap.tap_packet(data(i), 25, -60, 10))
+        rel, n, _end = w.write(t + i * 0.01, pcap.tap_packet(data(i), 25, -60, 10))
         w.write_copies(rel, n, [("main", -60 - i)])
     w.close()
     path = tmp_path / rel
@@ -340,6 +345,7 @@ def test_copies_of_frames_a_crash_cut_off_are_dropped(tmp_path):
 
 
 # ---------------------------------------------------------------- a device's signal per sniffer
+
 
 @pytest.fixture
 def store(tmp_path):
@@ -392,8 +398,18 @@ def test_faint_names_the_best_sniffer_and_device_charts_get_a_line_per_sniffer(s
     b = Batch()
     for m in range(now_min - 30 * 60, now_min, 60):
         _heard(b, m, "0x7004", {"main": -94, "s2": -91})
-    b.events.append({"ts": now - 600, "kind": "sniffer_added", "addr": "sniffer", "other": "s2", "ieee": "",
-                     "detail": "Sniffer 2: started listening (192.168.1.62)", "file": "", "n": 0})
+    b.events.append(
+        {
+            "ts": now - 600,
+            "kind": "sniffer_added",
+            "addr": "sniffer",
+            "other": "s2",
+            "ieee": "",
+            "detail": "Sniffer 2: started listening (192.168.1.62)",
+            "file": "",
+            "n": 0,
+        }
+    )
     store.write(b)
     rep = report.Report(store, make_names([(0x7004, "Far", "Router")]), state(now))
     rep.sniffer_names = {"main": "Main", "s2": "Sniffer 2"}
@@ -408,10 +424,12 @@ def test_faint_names_the_best_sniffer_and_device_charts_get_a_line_per_sniffer(s
 def test_old_history_gets_the_new_sniffer_columns(tmp_path):
     path = tmp_path / "history.db"
     db = sqlite3.connect(path)
-    db.execute("CREATE TABLE sniffer_health (sniffer TEXT NOT NULL, minute INTEGER NOT NULL, up_s INTEGER NOT NULL DEFAULT 0, "
-               "disconnects INTEGER NOT NULL DEFAULT 0, rssi_sum INTEGER NOT NULL DEFAULT 0, rssi_n INTEGER NOT NULL DEFAULT 0, "
-               "rssi_min INTEGER, rssi_max INTEGER, buffered INTEGER NOT NULL DEFAULT 0, backlog_max INTEGER NOT NULL DEFAULT 0, "
-               "crc INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sniffer, minute)) WITHOUT ROWID")
+    db.execute(
+        "CREATE TABLE sniffer_health (sniffer TEXT NOT NULL, minute INTEGER NOT NULL, up_s INTEGER NOT NULL DEFAULT 0, "
+        "disconnects INTEGER NOT NULL DEFAULT 0, rssi_sum INTEGER NOT NULL DEFAULT 0, rssi_n INTEGER NOT NULL DEFAULT 0, "
+        "rssi_min INTEGER, rssi_max INTEGER, buffered INTEGER NOT NULL DEFAULT 0, backlog_max INTEGER NOT NULL DEFAULT 0, "
+        "crc INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sniffer, minute)) WITHOUT ROWID"
+    )
     db.execute("INSERT INTO sniffer_health (sniffer, minute, up_s) VALUES ('main', 60, 30)")
     db.commit()
     db.close()
@@ -426,6 +444,7 @@ def test_old_history_gets_the_new_sniffer_columns(tmp_path):
 
 
 # ---------------------------------------------------------------- antenna gain in the coverage model
+
 
 def test_coverage_model_fits_each_sniffers_antenna_gain():
     rnd = random.Random(3)
@@ -468,6 +487,7 @@ def test_a_bridge_that_restarted_is_paired_afresh_not_moved_by_its_old_uptime(mo
 
     def frame_at_now(bus):
         from zbs_helpers import frame_at
+
         return frame_at(bus, data(1))
 
     connect(int((clock.t - boot) * 1e6))
@@ -484,7 +504,7 @@ def test_a_bridge_that_restarted_is_paired_afresh_not_moved_by_its_old_uptime(mo
 
 
 def test_merger_starts_a_restarted_sniffers_correction_afresh_and_drops_absurd_ones():
-    m, s = merger()
+    m, _s = merger()
     m.link("a", True, now=0.0)
     m.link("b", True, now=0.0)
     m.skew["b"] = 0.0021

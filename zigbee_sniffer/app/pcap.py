@@ -54,7 +54,7 @@ def tap_packet(psdu: bytes, channel: int, rssi: int, lqi: int) -> bytes:
 
 def record(ts: float, data: bytes) -> bytes:
     sec = int(ts)
-    usec = int(round((ts - sec) * 1_000_000))
+    usec = round((ts - sec) * 1_000_000)
     if usec >= 1_000_000:
         sec, usec = sec + 1, usec - 1_000_000
     return struct.pack("<IIII", sec, usec, len(data), len(data)) + data
@@ -108,8 +108,9 @@ def read_tap_meta(path: Path) -> list[tuple[float, int, int, int, bytes]]:
 def scan(path: Path) -> tuple[int, int]:
     """(frames, end of the last complete record) of a capture file."""
     frames, end = 0, len(GLOBAL_HEADER)
-    for end, _, _ in iter_records(path):
+    for rec_end, _, _ in iter_records(path):
         frames += 1
+        end = rec_end
     return frames, end
 
 
@@ -153,8 +154,9 @@ def chunk_end(path: Path, start: int, end: int, max_bytes: int) -> tuple[int, in
     if end - start <= max_bytes:
         return end, None
     last, n = start, 0
-    for last, _, _ in iter_records(path, start, start + max_bytes):
+    for rec_end, _, _ in iter_records(path, start, start + max_bytes):
         n += 1
+        last = rec_end
     return last, n
 
 
@@ -287,8 +289,7 @@ def rename_to_local_time(base: Path) -> list[tuple[str, str, int | None]]:
             aside.unlink()
         else:
             aside.replace(target)
-        moved.append((str(original.relative_to(base)).replace("\\", "/"),
-                      str(target.relative_to(base)).replace("\\", "/"), appended_at))
+        moved.append((str(original.relative_to(base)).replace("\\", "/"), str(target.relative_to(base)).replace("\\", "/"), appended_at))
     for d in base.iterdir():
         if d.is_dir() and not d.name.startswith(".") and not any(d.iterdir()):
             shutil.rmtree(d, ignore_errors=True)
@@ -334,9 +335,9 @@ class RotatingPcap:
                 if path.stat().st_size != end:
                     os.truncate(path, end)
                     self._trim_copies(path, frames)
-                st = {"f": open(path, "ab"), "frames": frames, "size": end}
+                st = {"f": open(path, "ab"), "frames": frames, "size": end}  # noqa: SIM115 - kept open across writes; _close closes it
             else:
-                f = open(path, "wb")
+                f = open(path, "wb")  # noqa: SIM115 - kept open across writes; _close closes it
                 f.write(GLOBAL_HEADER)
                 st = {"f": f, "frames": 0, "size": len(GLOBAL_HEADER)}
         self._open[path] = st
@@ -366,7 +367,7 @@ class RotatingPcap:
         if f is None:
             while len(self._side) >= self.MAX_OPEN + 1:
                 self._side.pop(next(iter(self._side))).close()
-            f = open(copies_path(path), "a", encoding="ascii")
+            f = open(copies_path(path), "a", encoding="ascii")  # noqa: SIM115 - kept open across writes, closed when evicted
         self._side[path] = f
         f.write(f"{n} " + " ".join(f"{c[0]}:{int(c[1])}" for c in copies) + "\n")
 
@@ -379,8 +380,9 @@ class RotatingPcap:
         f = self._side.pop(path, None)
         if f:
             f.close()
-        keep = [ln for ln in side.read_text(encoding="ascii", errors="replace").splitlines()
-                if ln.split(" ", 1)[0].isdigit() and int(ln.split(" ", 1)[0]) <= frames]
+        keep = [
+            ln for ln in side.read_text(encoding="ascii", errors="replace").splitlines() if ln.split(" ", 1)[0].isdigit() and int(ln.split(" ", 1)[0]) <= frames
+        ]
         side.write_text("".join(ln + "\n" for ln in keep), encoding="ascii")
 
     def flush(self) -> None:

@@ -6,10 +6,9 @@ import asyncio
 import os
 import time
 
-import pytest
-
 import bridge
 import proto
+import pytest
 import sniffers
 import usb
 from test_bridge import app_desc, esp_image
@@ -127,7 +126,7 @@ class FakeRadio:
         self.reader.feed_eof()
 
 
-async def until(cond, timeout=10.0) -> None:
+async def until(cond, timeout=10.0) -> None:  # noqa: ASYNC109 - a polling helper with its own deadline
     t0 = time.monotonic()
     while not cond():
         if time.monotonic() - t0 > timeout:
@@ -143,9 +142,15 @@ def fast(monkeypatch):
 
 def usb_sniffer(radio: FakeRadio, got: list | None = None) -> usb.UsbSniffer:
     sink = got if got is not None else []
-    return usb.UsbSniffer("usb_sniffer", "USB sniffer", "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit-if00",
-                          lambda s, ts, ch, rssi, lqi, psdu, late: sink.append((ts, psdu)), lambda ts, n: None,
-                          lambda: 25, opener=radio.opener)
+    return usb.UsbSniffer(
+        "usb_sniffer",
+        "USB sniffer",
+        "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit-if00",
+        lambda s, ts, ch, rssi, lqi, psdu, late: sink.append((ts, psdu)),
+        lambda ts, n: None,
+        lambda: 25,
+        opener=radio.opener,
+    )
 
 
 async def started(sn: usb.UsbSniffer) -> asyncio.Task:
@@ -374,8 +379,15 @@ def test_frames_kept_while_the_port_was_closed_dont_skew_the_clock(clock):
     minute before the app opened the port, the first (stale) frame paired the clock 53 s off, and the
     merger took the correction for drift and kept it as the sniffer's skew."""
     got = []
-    sn = usb.UsbSniffer("ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late)),
-                        lambda ts, n: None, lambda: 25, opener=FakeRadio().opener)
+    sn = usb.UsbSniffer(
+        "ha_box",
+        "HA box",
+        "/dev/ttyACM0",
+        lambda s, ts, ch, rssi, lqi, psdu, late: got.append((ts, late)),
+        lambda ts, n: None,
+        lambda: 25,
+        opener=FakeRadio().opener,
+    )
     moves = []
     sn.on_offset = moves.append
     sn.greet(FakeWriter(FakeRadio()))
@@ -398,9 +410,9 @@ def test_frames_kept_while_the_port_was_closed_dont_skew_the_clock(clock):
         sn.handle(proto.T_FRAME, frame(us(t), psdu))
     assert len(got) == len(stale) + len(live)
     heard = stale + live
-    assert max(abs(ts - t) for (ts, _), t in zip(got, heard)) < 0.005  # every frame at the time it was heard
-    assert all(late for (_, late), t in zip(got, heard) if W0 - t > 5.5)  # the old ones as late frames
-    assert not any(late for (_, late), t in zip(got, heard) if t >= W0)
+    assert max(abs(ts - t) for (ts, _), t in zip(got, heard, strict=True)) < 0.005  # every frame at the time it was heard
+    assert all(late for (_, late), t in zip(got, heard, strict=True) if W0 - t > 5.5)  # the old ones as late frames
+    assert not any(late for (_, late), t in zip(got, heard, strict=True) if t >= W0)
     assert all(abs(m) < 0.005 for m in moves)  # nothing the merger would take for a 53 s skew
     assert abs(sn.clock_drift_ms()) < 5
 
@@ -409,8 +421,9 @@ def test_a_stale_receive_stamp_is_not_a_radio_restart(clock):
     """ESP-IDF's driver can hand a frame the timestamp its receive slot got long ago (the radio was
     busy draining its USB backlog). 0.6.2-0.6.3 took the clock going backwards for a restart."""
     got = []
-    sn = usb.UsbSniffer("ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append(ts),
-                        lambda ts, n: None, lambda: 25, opener=FakeRadio().opener)
+    sn = usb.UsbSniffer(
+        "ha_box", "HA box", "/dev/ttyACM0", lambda s, ts, ch, rssi, lqi, psdu, late: got.append(ts), lambda ts, n: None, lambda: 25, opener=FakeRadio().opener
+    )
     restarts, moves = [], []
     sn.on_clock_restart = lambda: restarts.append(1)
     sn.on_offset = moves.append
@@ -426,7 +439,7 @@ def test_a_stale_receive_stamp_is_not_a_radio_restart(clock):
     for k, t in enumerate(times):
         heard(t, stamp_t=t - 95.0 if k in (5, 25) else None)  # one stale stamp while held, one after
     assert not restarts and sn.bad_stamps == 2
-    assert all(abs(ts - t) < 0.11 for ts, t in zip(got, times))  # the stale two get their neighbour's time
+    assert all(abs(ts - t) < 0.11 for ts, t in zip(got, times, strict=True))  # the stale two get their neighbour's time
     assert all(abs(m) < 0.005 for m in moves)
 
     # a real restart (an update over the cable): the clock starts near zero

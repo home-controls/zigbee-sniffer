@@ -4,9 +4,8 @@ signal against each sniffer's own normal, and answers cached until the history c
 import json
 import time
 
-import pytest
-
 import names as names_mod
+import pytest
 import report
 import tshark
 from analysis import Batch
@@ -45,9 +44,11 @@ def test_a_resumed_download_that_finished_and_restarted(store):
     m0 = int(now // 60) * 60 - 20 * 60
     size = 300_000
     rows = _ota_rows(m0, 3, 291_000, 3_000, size)  # picked up at 97 %, finished in 3 minutes
-    evs = [ev(m0 + 170, "ota_done", ADDR, "0x0000"),
-           {**ev(m0 + 175, "ota_done", ADDR, "z2m"), "detail": "firmware updated from 100 to 200 (Zigbee2MQTT)"},
-           ev(m0 + 200, "device_announce", ADDR, "z2m")]
+    evs = [
+        ev(m0 + 170, "ota_done", ADDR, "0x0000"),
+        {**ev(m0 + 175, "ota_done", ADDR, "z2m"), "detail": "firmware updated from 100 to 200 (Zigbee2MQTT)"},
+        ev(m0 + 200, "device_announce", ADDR, "z2m"),
+    ]
     store.write_decoded("f.pcap", 10, 1, evs, {}, {}, rows)
     rep = report.Report(store, make_names([(BULB, "Porch", "Router")]), state(now))
     o = rep.ota(now - 3600, now)[ADDR]
@@ -78,11 +79,18 @@ def test_zigbee2mqtt_firmware_status_from_state_json(store, tmp_path, monkeypatc
     z2m = tmp_path / "z2m"
     z2m.mkdir()
     ieee = "0x00124b0044010007"
-    (z2m / "state.json").write_text(json.dumps({
-        ieee: {"state": "ON", "update": {"state": "available", "installed_version": 0x01002A00,
-                                          "latest_version": 0x01002B00, "latest_release_notes": "Version: 43.0"}},
-        "0x00124b00ffffffff": {"update": {"state": "idle", "installed_version": 1, "latest_version": 1}},
-        "0x00124b00eeeeeeee": {"brightness": 3}}))
+    (z2m / "state.json").write_text(
+        json.dumps(
+            {
+                ieee: {
+                    "state": "ON",
+                    "update": {"state": "available", "installed_version": 0x01002A00, "latest_version": 0x01002B00, "latest_release_notes": "Version: 43.0"},
+                },
+                "0x00124b00ffffffff": {"update": {"state": "idle", "installed_version": 1, "latest_version": 1}},
+                "0x00124b00eeeeeeee": {"brightness": 3},
+            }
+        )
+    )
     monkeypatch.setattr(names_mod, "Z2M_DIR", z2m)
     monkeypatch.setitem(names_mod._updates, "mtime", None)
     got = names_mod.load_z2m_updates()
@@ -186,7 +194,6 @@ def test_a_sniffers_normals_need_half_a_day_and_start_again_when_it_is_moved(sto
     rep.forget_baselines()
     by = rep.baselines(now - 3600)[addr]["rssi_by_sniffer"]
     assert "old" not in by and rep.sniffer_hours["old"] < 12
-
 
 
 def test_normal_hours_follow_the_baseline_window_asked_for(store):

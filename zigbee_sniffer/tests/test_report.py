@@ -1,10 +1,9 @@
 import time
 from types import SimpleNamespace
 
-import pytest
-
 import analysis
 import names as names_mod
+import pytest
 import report
 from analysis import Batch
 from store import Store
@@ -22,8 +21,7 @@ def make_names(devs) -> names_mod.Names:
     for short, name, kind in devs:
         ieee = ieee_of(short)
         n.by_ieee[ieee], n.by_nwk[short], n.nwk_ieee[short] = name, name, ieee
-        n.devices[ieee] = {"name": name, "ieee": ieee, "type": kind, "model": "", "vendor": "", "power": "",
-                           "nwk": f"0x{short:04x}"}
+        n.devices[ieee] = {"name": name, "ieee": ieee, "type": kind, "model": "", "vendor": "", "power": "", "nwk": f"0x{short:04x}"}
     return n
 
 
@@ -173,8 +171,7 @@ def test_firmware_updates_of_many_devices_are_one_incident_and_shown_per_device(
     for a in (done, failed):  # these two ended earlier: no blocks in the last 10 minutes
         for m in range(now_min - 10 * 60, now_min + 60, 60):
             ota.pop((m, a), None)
-    evs = [ev(now_min - 11 * 60 + 50, "ota_done", done, "0x0000"),
-           ev(now_min - 11 * 60 + 55, "ota_failed", failed, "0x0000")]
+    evs = [ev(now_min - 11 * 60 + 50, "ota_done", done, "0x0000"), ev(now_min - 11 * 60 + 55, "ota_failed", failed, "0x0000")]
     store.write_decoded("f.pcap", 100, 1, evs, {}, {}, ota)
     rep = report.Report(store, make_names([(a, f"Bulb {i}", "Router") for i, a in enumerate(bulbs)]), state(now))
     incs = rep.incidents(now - 6 * 3600, now)

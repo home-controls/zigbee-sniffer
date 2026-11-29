@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from carryover import MARKER, carry_over  # noqa: E402
+from carryover import MARKER, carry_over
 
 
 def test_copies_once_without_overwriting(tmp_path):

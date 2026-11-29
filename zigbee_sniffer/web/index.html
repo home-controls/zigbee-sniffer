@@ -8,9 +8,9 @@
     <link rel="icon" type="image/png" href="/src/kit/assets/zigbee-logo.png" />
     <script>
       try {
-        var t = localStorage.getItem("zbs.theme");
+        const t = localStorage.getItem("zbs.theme");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-      } catch (e) {}
+      } catch {}
     </script>
   </head>
   <body>

@@ -68,7 +68,7 @@ def test_chunk_end(tmp_path):
 def test_scan_and_rotating_writer_carry_on_after_a_crash(tmp_path):
     w = pcap.RotatingPcap(tmp_path)
     for i in range(4):
-        rel, n, end = w.write(T + i, packet(i))
+        rel, _n, end = w.write(T + i, packet(i))
     w.close()
     path = tmp_path / rel
     assert pcap.scan(path) == (4, end)
@@ -147,6 +147,7 @@ def test_only_date_folders_hold_captures(tmp_path):
     """0.6.3 took a backup folder's copy of an hour (.repair-backup-.../zigbee_..._10.pcap) for a
     misnamed capture at startup and appended it to the live file of that hour."""
     import time as _t
+
     ts = _t.mktime(_t.strptime("2026-11-21_10:30", "%Y-%m-%d_%H:%M"))
     live = pcap.path_for(tmp_path, ts)
     live.parent.mkdir(parents=True)

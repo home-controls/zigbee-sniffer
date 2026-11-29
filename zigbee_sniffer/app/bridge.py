@@ -16,8 +16,7 @@ import aiohttp
 log = logging.getLogger("bridge")
 
 PROJECTS = {"radio": "zigbee_sniffer_radio", "bridge": "zigbee_sniffer_bridge"}
-CHIPS = {0: "ESP32", 2: "ESP32-S2", 5: "ESP32-C3", 9: "ESP32-S3", 12: "ESP32-C2", 13: "ESP32-C6", 16: "ESP32-H2",
-         23: "ESP32-C5"}
+CHIPS = {0: "ESP32", 2: "ESP32-S2", 5: "ESP32-C3", 9: "ESP32-S3", 12: "ESP32-C2", 13: "ESP32-C6", 16: "ESP32-H2", 23: "ESP32-C5"}
 TARGET_CHIP = {"radio": "ESP32-C6", "bridge": "ESP32-S3"}
 APP_DESC_MAGIC = 0xABCD5432
 
@@ -33,12 +32,19 @@ def image_info(data: bytes) -> dict:
         raise ValueError("not an ESP-IDF app image (it should start with 0xE9)")
     if int.from_bytes(data[32:36], "little") != APP_DESC_MAGIC:
         raise ValueError("no app description in the image (is this the app .bin, not the bootloader or a merged image?)")
-    text = lambda a, b: data[a:b].split(b"\0")[0].decode(errors="replace")
+
+    def text(a: int, b: int) -> str:
+        return data[a:b].split(b"\0")[0].decode(errors="replace")
+
     chip_id = int.from_bytes(data[12:14], "little")
     project = text(80, 112)
     return {
-        "project": project, "version": text(48, 80), "chip": CHIPS.get(chip_id, f"chip {chip_id}"),
-        "built": f"{text(128, 144)} {text(112, 128)}".strip(), "idf": text(144, 176), "size": len(data),
+        "project": project,
+        "version": text(48, 80),
+        "chip": CHIPS.get(chip_id, f"chip {chip_id}"),
+        "built": f"{text(128, 144)} {text(112, 128)}".strip(),
+        "idf": text(144, 176),
+        "size": len(data),
         "target": next((t for t, p in PROJECTS.items() if p == project), None),
         "sha256": verify_hash(data),
     }
@@ -71,8 +77,7 @@ def check_image(info: dict, target: str, status: dict) -> list[str]:
     # A radio on USB says which chip it is (radio 0.3+, "radio_chip"); a bridge's radio is a C6.
     chip = status.get(f"{target}_chip", TARGET_CHIP[target])
     if chip is None:
-        problems.append(f"the {target} hasn't said which chip it is yet (it does every 30 s), so the image can't be "
-                        "checked; try again in a minute")
+        problems.append(f"the {target} hasn't said which chip it is yet (it does every 30 s), so the image can't be checked; try again in a minute")
     elif info["chip"] != chip:
         problems.append(f"built for {info['chip']}, the {target} is an {chip}")
     if info.get("sha256") is False:
@@ -80,8 +85,10 @@ def check_image(info: dict, target: str, status: dict) -> list[str]:
     running = status.get(target)
     if target == "bridge":
         if not running:
-            problems.append("the bridge's running version is unknown (its status page didn't answer), so its board "
-                            "can't be checked; try again when the Sniffer page shows the bridge firmware")
+            problems.append(
+                "the bridge's running version is unknown (its status page didn't answer), so its board "
+                "can't be checked; try again when the Sniffer page shows the bridge firmware"
+            )
         elif board_of(info["version"]) != board_of(running):
             problems.append(f"built for the {board_of(info['version'])} board; this bridge is a {board_of(running)}")
     return problems
@@ -112,7 +119,7 @@ class Bridge:
             async with self.session().get(f"{self.base}/", timeout=aiohttp.ClientTimeout(total=8)) as r:
                 self.status = await r.json(content_type=None)
                 self.at, self.error = time.time(), ""
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+        except (TimeoutError, aiohttp.ClientError, ValueError) as e:
             self.error = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         return self.status
 
@@ -131,15 +138,16 @@ class Bridge:
             version = info["version"]
             self.updating = {"target": target, "version": version, "size": len(data), "started": started}
             async with self.session().post(
-                f"{self.base}/update/{target}", data=data,
+                f"{self.base}/update/{target}",
+                data=data,
                 headers={"X-Update-Token": token, "Content-Type": "application/octet-stream"},
                 timeout=aiohttp.ClientTimeout(total=300),
             ) as r:
                 text = (await r.text()).strip()
                 result = {"ok": r.status == 200, "message": text or f"HTTP {r.status}", "status": r.status}
-        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+        except (TimeoutError, aiohttp.ClientError) as e:
             result = {"ok": False, "message": f"the bridge didn't answer: {type(e).__name__} {e}".strip()}
-        except Exception as e:  # noqa: BLE001 - whatever happens, the update must not stay "running"
+        except Exception as e:  # whatever happens, the update must not stay "running"
             log.exception("Firmware update of the %s failed", target)
             result = {"ok": False, "message": f"the update failed: {type(e).__name__} {e}".strip()}
         finally:

@@ -14,14 +14,29 @@ import struct
 MAC_TYPES = {0: "beacon", 1: "data", 2: "ack", 3: "command", 5: "multipurpose"}
 NWK_TYPES = {0: "data", 1: "command", 3: "inter-pan"}
 MAC_COMMANDS = {
-    1: "Association Request", 2: "Association Response", 3: "Disassociation", 4: "Data Request",
-    5: "PAN ID Conflict", 6: "Orphan Notification", 7: "Beacon Request", 8: "Coordinator Realignment",
+    1: "Association Request",
+    2: "Association Response",
+    3: "Disassociation",
+    4: "Data Request",
+    5: "PAN ID Conflict",
+    6: "Orphan Notification",
+    7: "Beacon Request",
+    8: "Coordinator Realignment",
     9: "GTS Request",
 }
 NWK_COMMANDS = {
-    1: "Route Request", 2: "Route Reply", 3: "Network Status", 4: "Leave", 5: "Route Record",
-    6: "Rejoin Request", 7: "Rejoin Response", 8: "Link Status", 9: "Network Report",
-    10: "Network Update", 11: "End Device Timeout Request", 12: "End Device Timeout Response",
+    1: "Route Request",
+    2: "Route Reply",
+    3: "Network Status",
+    4: "Leave",
+    5: "Route Record",
+    6: "Rejoin Request",
+    7: "Rejoin Response",
+    8: "Link Status",
+    9: "Network Report",
+    10: "Network Update",
+    11: "End Device Timeout Request",
+    12: "End Device Timeout Response",
     13: "Link Power Delta",
 }
 BROADCAST_PAN = 0xFFFF

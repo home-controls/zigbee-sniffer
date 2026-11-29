@@ -35,8 +35,12 @@ def test_encode_layout():
 
 
 def test_round_trip_whole_and_byte_by_byte():
-    msgs = [(proto.T_FRAME, os.urandom(40)), (proto.T_HELLO, b'{"bridge":"0.3"}'), (proto.T_RADIO_STATUS, b""),
-            (proto.T_FRAME_AT, os.urandom(proto.MAX_PAYLOAD))]
+    msgs = [
+        (proto.T_FRAME, os.urandom(40)),
+        (proto.T_HELLO, b'{"bridge":"0.3"}'),
+        (proto.T_RADIO_STATUS, b""),
+        (proto.T_FRAME_AT, os.urandom(proto.MAX_PAYLOAD)),
+    ]
     stream = b"".join(proto.encode(t, p) for t, p in msgs)
     assert proto.Decoder().feed(stream) == msgs
     dec, out = proto.Decoder(), []

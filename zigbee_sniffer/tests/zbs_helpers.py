@@ -7,8 +7,7 @@ import proto
 PAN = 0x852C
 
 
-def nwk(src: int, dst: int, seq: int, payload: bytes = b"\x00" * 8, ftype: int = 0, radius: int = 30,
-        src64: str | None = None) -> bytes:
+def nwk(src: int, dst: int, seq: int, payload: bytes = b"\x00" * 8, ftype: int = 0, radius: int = 30, src64: str | None = None) -> bytes:
     """A Zigbee NWK header (protocol version 2, NWK security off) and its payload."""
     fc = ftype | (2 << 2) | (1 << 6) | (0x1000 if src64 else 0)
     hdr = struct.pack("<HHHBB", fc, dst, src, radius, seq)

@@ -3,7 +3,6 @@ reasons that printed nothing, the names reload logged every 10 minutes, the no-A
 real losses with ACKs the sniffers missed, an original merged onto the MAC retry another sniffer
 heard alone, and an ACK written twice when only one sniffer heard the frame it answers."""
 
-import asyncio
 import json
 import logging
 import time
@@ -21,8 +20,8 @@ from zbs_helpers import ack, mac_data, nwk
 
 
 def test_a_disconnect_says_why_even_when_the_exception_has_no_text():
-    assert str(asyncio.TimeoutError()) == ""  # what made the log say "Connection lost: "
-    assert sniffers.why(asyncio.TimeoutError(), "no data for 30 s") == "no data for 30 s"
+    assert str(TimeoutError()) == ""  # what made the log say "Connection lost: "
+    assert sniffers.why(TimeoutError(), "no data for 30 s") == "no data for 30 s"
     assert sniffers.why(TimeoutError(), "no answer in 10 s") == "no answer in 10 s"
     assert sniffers.why(ConnectionError("closed by the bridge"), "x") == "closed by the bridge"
     assert sniffers.why(OSError(113, "No route to host"), "x") == "[Errno 113] No route to host"
@@ -30,11 +29,13 @@ def test_a_disconnect_says_why_even_when_the_exception_has_no_text():
 
 
 def _z2m(path, lamp_name: str) -> None:
-    (path / "configuration.yaml").write_text(
-        f"devices:\n  '0x00124b0000000001':\n    friendly_name: {lamp_name}\n")
+    (path / "configuration.yaml").write_text(f"devices:\n  '0x00124b0000000001':\n    friendly_name: {lamp_name}\n")
     (path / "database.db").write_text(
-        json.dumps({"id": 1, "type": "Coordinator", "ieeeAddr": "0x00124b00000000ff", "nwkAddr": 0}) + "\n"
-        + json.dumps({"id": 2, "type": "Router", "ieeeAddr": "0x00124b0000000001", "nwkAddr": 4660}) + "\n")
+        json.dumps({"id": 1, "type": "Coordinator", "ieeeAddr": "0x00124b00000000ff", "nwkAddr": 0})
+        + "\n"
+        + json.dumps({"id": 2, "type": "Router", "ieeeAddr": "0x00124b0000000001", "nwkAddr": 4660})
+        + "\n"
+    )
 
 
 def test_device_names_are_logged_when_they_change_not_on_every_reload(tmp_path, monkeypatch, caplog):
@@ -117,8 +118,7 @@ def _data(seq, body):
 
 
 def _sent(s, f, t0):
-    return sorted((round(tx.ts - t0, 4), sorted(c[0] for c in tx.copies))
-                  for tx in s.emitted if tx.key == merge.frame_key(f))
+    return sorted((round(tx.ts - t0, 4), sorted(c[0] for c in tx.copies)) for tx in s.emitted if tx.key == merge.frame_key(f))
 
 
 def test_an_original_merged_onto_a_retry_heard_alone_is_taken_back_off_it():
@@ -129,7 +129,7 @@ def test_an_original_merged_onto_a_retry_heard_alone_is_taken_back_off_it():
     t = 1000.0
     f = _data(42, b"orig")
     m.add("a", t + 0.0025, 25, -80, 0, f, False, arrival=t + 0.010)  # a: the retry only
-    m.add("b", t, 25, -60, 0, f, False, arrival=t + 0.020)           # b: the original...
+    m.add("b", t, 25, -60, 0, f, False, arrival=t + 0.020)  # b: the original...
     m.add("b", t + 0.0025, 25, -61, 0, f, False, arrival=t + 0.021)  # ...and the retry
     m.release(now=t + 1)
     assert _sent(s, f, t) == [(0.0, ["b"]), (0.0025, ["a", "b"])]
@@ -152,9 +152,9 @@ def test_once_copies_line_up_the_window_stays_under_a_retrys_gap():
         t += 0.2
     assert m.window(t + 2) < merge.RETRY_GAP_S
     f = _data(99, b"quick retry")
-    m.add("b", t, 25, -60, 0, f, False, arrival=t + 0.010)           # b: the original
-    m.add("a", t + 0.002, 25, -80, 0, f, False, arrival=t + 0.011)   # a: the retry only
-    m.add("b", t + 0.002, 25, -61, 0, f, False, arrival=t + 0.012)   # b: the retry
+    m.add("b", t, 25, -60, 0, f, False, arrival=t + 0.010)  # b: the original
+    m.add("a", t + 0.002, 25, -80, 0, f, False, arrival=t + 0.011)  # a: the retry only
+    m.add("b", t + 0.002, 25, -61, 0, f, False, arrival=t + 0.012)  # b: the retry
     m.release(now=t + 1)
     got = _sent(s, f, t)
     assert [heard for _, heard in got] == [["b"], ["a", "b"]]
@@ -170,8 +170,7 @@ def test_an_ack_one_sniffer_heard_alone_merges_with_the_others_paired_copy():
         m, s = _merger()
         t = 1000.0
         f, a_ack = _data(7, b"asks"), ack(7)
-        copies = [("a", t, f, t + 0.010), ("a", t + 0.0015, a_ack, t + 0.011),
-                  ("b", t + 0.0015, a_ack, t + 0.005 if b_first else t + 0.030)]
+        copies = [("a", t, f, t + 0.010), ("a", t + 0.0015, a_ack, t + 0.011), ("b", t + 0.0015, a_ack, t + 0.005 if b_first else t + 0.030)]
         for sid, ts, psdu, arrival in sorted(copies, key=lambda c: c[3]):
             m.add(sid, ts, 25, -60 if sid == "a" else -75, 0, psdu, False, arrival=arrival)
         m.release(now=t + 1)

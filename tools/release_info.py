@@ -19,11 +19,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # ---- this repository: each file that states the version, and the regex (group 1) or "json" that finds it
 VERSIONS = [
-    ('zigbee_sniffer/config.yaml', '^version:\\s*"([^"]+)"\\s*$'),
-    ('zigbee_sniffer/app/main.py', '^VERSION = "([^"]+)"'),
-    ('zigbee_sniffer/web/package.json', 'json'),
+    ("zigbee_sniffer/config.yaml", '^version:\\s*"([^"]+)"\\s*$'),
+    ("zigbee_sniffer/app/main.py", '^VERSION = "([^"]+)"'),
+    ("zigbee_sniffer/web/package.json", "json"),
 ]
-CHANGELOG = 'zigbee_sniffer/CHANGELOG.md'
+CHANGELOG = "zigbee_sniffer/CHANGELOG.md"
 NOTES_MAX = None  # bytes, when something shows the notes with a limit
 # ----
 

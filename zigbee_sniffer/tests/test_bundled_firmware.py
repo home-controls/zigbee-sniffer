@@ -5,7 +5,7 @@ import importlib
 import os
 import sys
 
-from test_bridge import ESP32_C6, esp_image, app_desc
+from test_bridge import ESP32_C6, app_desc, esp_image
 
 
 def radio_image(version: str) -> bytes:
@@ -13,8 +13,11 @@ def radio_image(version: str) -> bytes:
 
 
 def load_main(tmp_path, monkeypatch):
-    for k, v in {"SNIFFER_DATA": tmp_path / "data", "SNIFFER_CARRY": tmp_path / "no-carry-over",
-                 "SNIFFER_CAPTURES": tmp_path / "share" / "zigbee_captures"}.items():
+    for k, v in {
+        "SNIFFER_DATA": tmp_path / "data",
+        "SNIFFER_CARRY": tmp_path / "no-carry-over",
+        "SNIFFER_CAPTURES": tmp_path / "share" / "zigbee_captures",
+    }.items():
         monkeypatch.setenv(k, str(v))
     (tmp_path / "data").mkdir()
     sys.modules.pop("main", None)
@@ -54,7 +57,7 @@ def test_a_bundled_name_hides_the_same_name_in_share(tmp_path, monkeypatch):
 
 
 def test_no_bundled_folder_outside_the_add_on(tmp_path, monkeypatch):
-    main, bundled, shared = load_main(tmp_path, monkeypatch)
+    main, _bundled, shared = load_main(tmp_path, monkeypatch)
     monkeypatch.setattr(main, "BUNDLED_DIR", tmp_path / "nowhere")
     (shared / "a.bin").write_bytes(radio_image("0.3.0"))
     assert [f["name"] for f in main.firmware_files()] == ["a.bin"]

@@ -1,0 +1,47 @@
+# Version updates as pull requests, the same shape in every Home Controls repository (docs/CODE_STYLE.md): weekly,
+# grouped, commit subjects "ci: ..." for the workflows and their tools and "deps: ..." for the code's packages. Security
+# updates are on in the repository settings too.
+# Not here: the add-on's base images (bump them with tools/base_digest.sh), its Python libraries (requirements.lock is
+# compiled by uv, as requirements.txt says), ESP-IDF, and the Home Controls UI kit (web/src/kit/, copied in by its own
+# sync tool).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+
+  # the Python tools CI runs (Ruff, zizmor), pinned with hashes
+  - package-ecosystem: pip
+    directory: /.github/ci
+    schedule:
+      interval: weekly
+    groups:
+      ci-tools:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+
+  - package-ecosystem: npm
+    directory: /zigbee_sniffer/web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # the types follow the oldest Node the code runs on (package.json engines), not the newest
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      build:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "deps"

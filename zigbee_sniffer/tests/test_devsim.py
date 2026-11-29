@@ -3,11 +3,10 @@ network to the app's own code."""
 
 import random
 
-import pytest
-
 import analysis
 import names as names_mod
 import pcap
+import pytest
 
 devsim = pytest.importorskip("devsim")
 

@@ -1,4 +1,3 @@
-
 import analysis as an_mod
 from analysis import Analyzer
 from zbs_helpers import PAN, ack, mac_cmd, mac_data, nwk
@@ -115,8 +114,9 @@ def test_messages_counted_when_a_source_wraps_its_nwk_seq_quickly():
         t = T0 + i / 30
         a.feed(t, -50, 220, mac_data(0x0000, 0x1000 + i % 5, i % 256, nwk(0x0000, 0x4000 + i % 20, i % 256)))
         a.feed(t + 0.001, -60, 200, ack(i % 256))
-        a.feed(t + 0.005, -60, 200, mac_data(0x1000 + i % 5, 0x4000 + i % 20, (i + 7) % 256,
-                                              nwk(0x0000, 0x4000 + i % 20, i % 256, radius=29)))  # relayed: not again
+        a.feed(
+            t + 0.005, -60, 200, mac_data(0x1000 + i % 5, 0x4000 + i % 20, (i + 7) % 256, nwk(0x0000, 0x4000 + i % 20, i % 256, radius=29))
+        )  # relayed: not again
         a.feed(t + 0.006, -60, 200, ack((i + 7) % 256))
     msgs = sum(r[an_mod.MSGS] for (_, addr), r in a.batch.dev.items() if addr == "0x0000")
     assert msgs == 1000

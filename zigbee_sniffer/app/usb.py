@@ -45,11 +45,19 @@ CALIB_S = 1.0  # after the port opens, frames are held this long and the clock i
 FRESH_BOOT_US = 30_000_000  # a radio clock this young that went backwards = the radio restarted
 TRIAL_WAIT_S = 120.0  # after an update: time for the radio to come back and keep the image
 ESP_ERRORS = {
-    -1: "ESP_FAIL", 0x101: "ESP_ERR_NO_MEM", 0x102: "ESP_ERR_INVALID_ARG", 0x103: "ESP_ERR_INVALID_STATE",
-    0x104: "ESP_ERR_INVALID_SIZE", 0x105: "ESP_ERR_NOT_FOUND", 0x107: "ESP_ERR_TIMEOUT",
-    0x1501: "ESP_ERR_OTA_PARTITION_CONFLICT", 0x1502: "ESP_ERR_OTA_SELECT_INFO_INVALID",
-    0x1503: "ESP_ERR_OTA_VALIDATE_FAILED", 0x1504: "ESP_ERR_OTA_SMALL_SEC_VER",
-    0x1505: "ESP_ERR_OTA_ROLLBACK_FAILED", 0x1506: "ESP_ERR_OTA_ROLLBACK_INVALID_STATE",
+    -1: "ESP_FAIL",
+    0x101: "ESP_ERR_NO_MEM",
+    0x102: "ESP_ERR_INVALID_ARG",
+    0x103: "ESP_ERR_INVALID_STATE",
+    0x104: "ESP_ERR_INVALID_SIZE",
+    0x105: "ESP_ERR_NOT_FOUND",
+    0x107: "ESP_ERR_TIMEOUT",
+    0x1501: "ESP_ERR_OTA_PARTITION_CONFLICT",
+    0x1502: "ESP_ERR_OTA_SELECT_INFO_INVALID",
+    0x1503: "ESP_ERR_OTA_VALIDATE_FAILED",
+    0x1504: "ESP_ERR_OTA_SMALL_SEC_VER",
+    0x1505: "ESP_ERR_OTA_ROLLBACK_FAILED",
+    0x1506: "ESP_ERR_OTA_ROLLBACK_INVALID_STATE",
 }
 STAGES = {proto.T_UPDATE_BEGIN: "the start", proto.T_UPDATE_DATA: "a block", proto.T_UPDATE_END: "the end"}
 
@@ -59,6 +67,7 @@ def err_name(err: int) -> str:
 
 
 # ---------------------------------------------------------------- the serial port
+
 
 class SerialWriter:
     """The write half of a serial port, shaped like asyncio's StreamWriter (write / close)."""
@@ -109,7 +118,7 @@ class SerialWriter:
 ESPRESSIF_VID = "303a"  # USB vendor id of the ESP32 chips' own USB (Serial/JTAG)
 
 
-class NotOurDevice(OSError):
+class NotOurDeviceError(OSError):
     pass
 
 
@@ -145,8 +154,10 @@ def device_problem(path: str, sys_root: str = "/sys") -> str:
     if vendor is None and "espressif" in path.lower():
         return ""  # sysfs didn't say, but the by-id name does
     what = f"USB vendor {vendor}" if vendor else "not a USB device this app can identify"
-    return (f"won't open {path}: it isn't an ESP32's own USB port ({what}, an ESP32's is {ESPRESSIF_VID}). "
-            "It may be a Zigbee or Thread dongle; pick the usb-Espressif_USB_JTAG_serial_debug_unit device")
+    return (
+        f"won't open {path}: it isn't an ESP32's own USB port ({what}, an ESP32's is {ESPRESSIF_VID}). "
+        "It may be a Zigbee or Thread dongle; pick the usb-Espressif_USB_JTAG_serial_debug_unit device"
+    )
 
 
 async def open_serial(path: str) -> tuple[asyncio.StreamReader, SerialWriter]:
@@ -156,7 +167,7 @@ async def open_serial(path: str) -> tuple[asyncio.StreamReader, SerialWriter]:
     device_problem) or another program holds it exclusively."""
     problem = device_problem(path)  # before anything touches the device
     if problem:
-        raise NotOurDevice(problem)
+        raise NotOurDeviceError(problem)
     import fcntl  # Linux only (the add-on's container); tests use their own opener
     import termios
     import tty
@@ -197,6 +208,7 @@ async def open_serial(path: str) -> tuple[asyncio.StreamReader, SerialWriter]:
 
 # ---------------------------------------------------------------- the sniffer
 
+
 class UpdateError(Exception):
     pass
 
@@ -221,8 +233,12 @@ class UsbRadio:
         r, b = sn.radio, sn.boot
         heard = bool(r) and time.time() - r.get("at", 0) < HEARD_S
         out = {
-            "link": "usb", "device": sn.device, "updates": True, "last_update": self.last_update,
-            "radio": b.get("version") or r.get("version"), "radio_firmware": b.get("state"),
+            "link": "usb",
+            "device": sn.device,
+            "updates": True,
+            "last_update": self.last_update,
+            "radio": b.get("version") or r.get("version"),
+            "radio_firmware": b.get("state"),
             "radio_chip": b.get("chip"),  # None until the radio says (radio 0.3+): updates wait for it
             "radio_uptime_s": r.get("uptime_s"),
         }
@@ -235,8 +251,7 @@ class UsbRadio:
         return self.status
 
     async def run(self, every_s: float = 30) -> None:
-        while True:  # nothing to poll: the radio's messages keep the status current
-            await asyncio.sleep(3600)
+        await asyncio.Event().wait()  # nothing to poll: the radio's messages keep the status current
 
     def ack(self, payload: bytes) -> None:
         if len(payload) < proto.UPDATE_ACK.size or self.acks is None:
@@ -244,7 +259,7 @@ class UsbRadio:
         stage, offset, err = proto.UPDATE_ACK.unpack_from(payload)
         self.acks.put_nowait({"stage": stage, "offset": offset, "err": err})
 
-    async def _step(self, msg_type: int, payload: bytes, timeout: float, tries: int = 1) -> dict:
+    async def _step(self, msg_type: int, payload: bytes, timeout: float, tries: int = 1) -> dict:  # noqa: ASYNC109 - per try: a silent radio is sent the message again
         """Send one update message and wait for its ack; resend after a silent timeout."""
         assert self.acks is not None
         for _ in range(tries):
@@ -257,13 +272,12 @@ class UsbRadio:
             while (left := deadline - time.monotonic()) > 0:
                 try:
                     a = await asyncio.wait_for(self.acks.get(), left)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     break
                 if a["stage"] != msg_type:
                     continue
                 if a["err"]:
-                    raise UpdateError(f"the radio refused {STAGES[msg_type]} of the image at byte {a['offset']}: "
-                                      f"{err_name(a['err'])}")
+                    raise UpdateError(f"the radio refused {STAGES[msg_type]} of the image at byte {a['offset']}: {err_name(a['err'])}")
                 return a
         raise UpdateError(f"no answer from the radio to {STAGES[msg_type]} of the image within {timeout:g} s")
 
@@ -281,8 +295,11 @@ class UsbRadio:
         running = self.sn.radio.get("version") if self.sn.connected else None
         if running == version:
             return {"ok": True, "message": f"the radio runs {version}, but hasn't said yet that it kept it"}
-        return {"ok": False, "message": f"the image went in, but the radio hasn't come back with {version} within "
-                                        f"{TRIAL_WAIT_S:g} s (it runs {running or 'nothing we can hear'}; was {old})"}
+        return {
+            "ok": False,
+            "message": f"the image went in, but the radio hasn't come back with {version} within "
+            f"{TRIAL_WAIT_S:g} s (it runs {running or 'nothing we can hear'}; was {old})",
+        }
 
     async def update(self, target: str, data: bytes, token: str = "") -> dict:
         """Send an image to the radio over the cable; returns {"ok", "message", "seconds"} like
@@ -318,12 +335,11 @@ class UsbRadio:
             await self._step(proto.T_UPDATE_END, b"", timeout=30)
             begun = False
             self.updating["state"] = "trial"
-            log.info("%s: radio %s written (%d KB); waiting for it to restart and keep it",
-                     self.sn.name, version, len(data) // 1024)
+            log.info("%s: radio %s written (%d KB); waiting for it to restart and keep it", self.sn.name, version, len(data) // 1024)
             result = await self._trial(version, old)
         except UpdateError as e:
             result = {"ok": False, "message": str(e)}
-        except Exception as e:  # noqa: BLE001 - whatever happens, the update must not stay "running"
+        except Exception as e:  # whatever happens, the update must not stay "running"
             log.exception("Firmware update of the USB radio failed")
             result = {"ok": False, "message": f"the update failed: {type(e).__name__} {e}".strip()}
         finally:
@@ -361,7 +377,7 @@ class UsbSniffer(Sniffer):
         return await self.opener(self.device)
 
     def open_failed(self, e: BaseException) -> str:
-        if isinstance(e, NotOurDevice):
+        if isinstance(e, NotOurDeviceError):
             text = str(e)
             return text[:1].upper() + text[1:]
         return f"Can't open {self.device}: {why(e, 'no answer')}"
@@ -421,14 +437,22 @@ class UsbSniffer(Sniffer):
             stale += time.time() - ts > 5.0
             self._frame(payload, ts)
         if stale or start:
-            log.info("%s: %d frames the radio kept while the port was closed came first (out at their own time, "
-                     "as late frames)%s", self.name, stale, f"; {start} from before a radio restart dropped" if start else "")
+            log.info(
+                "%s: %d frames the radio kept while the port was closed came first (out at their own time, as late frames)%s",
+                self.name,
+                stale,
+                f"; {start} from before a radio restart dropped" if start else "",
+            )
 
     def _stale_stamp(self, us: int, last: int) -> int:
         self.bad_stamps += 1
         if self.bad_stamps <= 5 or self.bad_stamps % 1000 == 0:
-            log.info("%s: a frame stamped %.3f s before the one ahead of it (a stale receive-slot stamp): given that "
-                     "one's time (%d so far)", self.name, (last - us) / 1e6, self.bad_stamps)
+            log.info(
+                "%s: a frame stamped %.3f s before the one ahead of it (a stale receive-slot stamp): given that one's time (%d so far)",
+                self.name,
+                (last - us) / 1e6,
+                self.bad_stamps,
+            )
         return last
 
     def radio_time(self, radio_us: int) -> float:
@@ -445,8 +469,7 @@ class UsbSniffer(Sniffer):
     def prime(self, msgs: list) -> None:
         if not self.calibrated:
             return
-        newest = max((proto.FRAME_HDR.unpack_from(p)[0] for t, p in msgs
-                      if t == proto.T_FRAME and len(p) >= proto.FRAME_HDR.size), default=None)
+        newest = max((proto.FRAME_HDR.unpack_from(p)[0] for t, p in msgs if t == proto.T_FRAME and len(p) >= proto.FRAME_HDR.size), default=None)
         if newest is not None:
             self.radio_time(newest)
 
@@ -465,8 +488,7 @@ class UsbSniffer(Sniffer):
                 (chip_id,) = proto.RADIO_BOOT_CHIP.unpack_from(payload, proto.RADIO_BOOT.size)
                 chip = bridge_mod.CHIPS.get(chip_id, f"chip {chip_id}")
             old = self.boot.get("state")
-            self.boot = {"version": f"{a}.{b}.{c}", "state": proto.FW_STATES.get(state, str(state)), "chip": chip,
-                         "at": time.time()}
+            self.boot = {"version": f"{a}.{b}.{c}", "state": proto.FW_STATES.get(state, str(state)), "chip": chip, "at": time.time()}
             if self.boot["state"] != old:
                 log.info("%s: radio %s firmware: %s", self.name, self.boot["version"], self.boot["state"])
         elif msg_type == proto.T_UPDATE_ACK:

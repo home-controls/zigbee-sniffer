@@ -19,8 +19,10 @@ HEADER = "X-Zigbee-Studio-Key"
 KEY_FILE = Path(os.environ.get("SNIFFER_STUDIO_KEY", "/share/zigbee_sniffer/studio.key"))
 FLOOR = r"floors/[A-Za-z0-9_-]{1,64}"
 # GET: only these
-PATHS = re.compile(r"/api/(?:status|overview|devices|mesh|live|map|map/coverage"
-                   rf"|device/0x[0-9a-fA-F]{{4}}|map/{FLOOR}/image)")
+PATHS = re.compile(
+    r"/api/(?:status|overview|devices|mesh|live|map|map/coverage"
+    rf"|device/0x[0-9a-fA-F]{{4}}|map/{FLOOR}/image)"
+)
 # changes: the floor maps only (0.5.13)
 WRITES = {
     "POST": re.compile(rf"/api/map/(?:floors|{FLOOR}|{FLOOR}/image|positions)"),

@@ -16,8 +16,7 @@ from analysis import DEV_FIELDS, NET_FIELDS, Batch
 
 log = logging.getLogger("store")
 
-SNIFFER_FIELDS = ("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc",
-                  "heard", "solo", "total")
+SNIFFER_FIELDS = ("up_s", "disconnects", "rssi_sum", "rssi_n", "rssi_min", "rssi_max", "buffered", "backlog_max", "crc", "heard", "solo", "total")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS dev_min (
@@ -78,9 +77,24 @@ CREATE TABLE IF NOT EXISTS ota_min (
   PRIMARY KEY (minute, addr)) WITHOUT ROWID;
 """
 # Events that go on the charts as markers (and not into a device's findings).
-MARK_KINDS = ("z2m_online", "z2m_offline", "z2m_restart", "device_joined", "device_interview", "device_leave",
-              "device_announce", "ota_start", "ota_done", "ota_failed", "channel", "sniffer_disconnected",
-              "sniffer_back", "sniffer_offline", "sniffer_added", "sniffer_moved")
+MARK_KINDS = (
+    "z2m_online",
+    "z2m_offline",
+    "z2m_restart",
+    "device_joined",
+    "device_interview",
+    "device_leave",
+    "device_announce",
+    "ota_start",
+    "ota_done",
+    "ota_failed",
+    "channel",
+    "sniffer_disconnected",
+    "sniffer_back",
+    "sniffer_offline",
+    "sniffer_added",
+    "sniffer_moved",
+)
 # The sniffer events that also go on every device's charts: a change in who is listening changes
 # what is heard of a device (its traffic, its signal)
 DEVICE_SNIFFER_MARKS = ("sniffer_added", "sniffer_offline", "sniffer_back", "sniffer_moved")
@@ -92,7 +106,8 @@ _DEV_UPSERT = (
     "ON CONFLICT (addr, minute) DO UPDATE SET "
     + ", ".join(
         f"{f} = coalesce({'min' if f == 'rssi_min' else 'max'}({f}, excluded.{f}), {f}, excluded.{f})"
-        if f in ("rssi_min", "rssi_max") else f"{f} = {f} + excluded.{f}"
+        if f in ("rssi_min", "rssi_max")
+        else f"{f} = {f} + excluded.{f}"
         for f in DEV_FIELDS
     )
 )
@@ -156,9 +171,11 @@ class Store:
         failure on the router that reported it, address conflicts and stale frame counters as
         their own kinds. Runs once (afterwards no such rows are left)."""
         db = self.db
-        rows = db.execute("SELECT id, addr, other, detail FROM events WHERE kind = 'network_status' AND "
-                          "(detail LIKE 'many-to-one route failure (reported by %' OR detail LIKE 'address conflict (reported by %' "
-                          "OR detail LIKE 'bad frame counter (reported by %')").fetchall()
+        rows = db.execute(
+            "SELECT id, addr, other, detail FROM events WHERE kind = 'network_status' AND "
+            "(detail LIKE 'many-to-one route failure (reported by %' OR detail LIKE 'address conflict (reported by %' "
+            "OR detail LIKE 'bad frame counter (reported by %')"
+        ).fetchall()
         if not rows:
             return
         db.execute("BEGIN")
@@ -166,14 +183,22 @@ class Store:
             for r in rows:
                 d = r["detail"]
                 if d.startswith("many-to-one"):
-                    db.execute("UPDATE events SET kind = 'route_failure_up', addr = ?, other = ?, detail = ? WHERE id = ?",
-                               (r["other"], r["addr"], f"couldn't forward {r['addr'] or 'a device'}'s traffic toward the "
-                                "coordinator (many-to-one route failure)", r["id"]))
+                    db.execute(
+                        "UPDATE events SET kind = 'route_failure_up', addr = ?, other = ?, detail = ? WHERE id = ?",
+                        (
+                            r["other"],
+                            r["addr"],
+                            f"couldn't forward {r['addr'] or 'a device'}'s traffic toward the coordinator (many-to-one route failure)",
+                            r["id"],
+                        ),
+                    )
                 elif d.startswith("address conflict"):
                     db.execute("UPDATE events SET kind = 'address_conflict' WHERE id = ?", (r["id"],))
                 else:
-                    db.execute("UPDATE events SET kind = 'bad_frame_counter', detail = ? WHERE id = ?",
-                               (f"sent a frame with a stale security frame counter (reported by {r['other']})", r["id"]))
+                    db.execute(
+                        "UPDATE events SET kind = 'bad_frame_counter', detail = ? WHERE id = ?",
+                        (f"sent a frame with a stale security frame counter (reported by {r['other']})", r["id"]),
+                    )
             db.execute("COMMIT")
         except Exception:
             db.execute("ROLLBACK")
@@ -190,36 +215,40 @@ class Store:
                 db.executemany(_DEV_UPSERT, [(m, a, *r) for (m, a), r in b.dev.items()])
                 db.executemany(_NET_UPSERT, [(m, *r) for m, r in b.net.items()])
                 db.executemany(
-                    "INSERT INTO hops VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
-                    "n = n + excluded.n, rssi_sum = rssi_sum + excluded.rssi_sum",
-                    [(*k, n, s) for k, (n, s) in b.hops.items()])
+                    "INSERT INTO hops VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n, rssi_sum = rssi_sum + excluded.rssi_sum",
+                    [(*k, n, s) for k, (n, s) in b.hops.items()],
+                )
                 db.executemany(
                     "INSERT INTO seen (addr, ts, rssi, lqi) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
                     "ts = excluded.ts, rssi = excluded.rssi, lqi = excluded.lqi WHERE excluded.ts > coalesce(seen.ts, 0)",
-                    [(a, *v) for a, v in b.seen.items()])
+                    [(a, *v) for a, v in b.seen.items()],
+                )
                 db.executemany(
-                    "INSERT INTO seen (addr, msg_ts) VALUES (?, ?) ON CONFLICT DO UPDATE SET "
-                    "msg_ts = max(coalesce(msg_ts, 0), excluded.msg_ts)",
-                    list(b.msg_seen.items()))
+                    "INSERT INTO seen (addr, msg_ts) VALUES (?, ?) ON CONFLICT DO UPDATE SET msg_ts = max(coalesce(msg_ts, 0), excluded.msg_ts)",
+                    list(b.msg_seen.items()),
+                )
                 db.executemany(
                     "INSERT INTO link_tx VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
                     "uni = uni + excluded.uni, retry = retry + excluded.retry, noack = noack + excluded.noack",
-                    [(*k, *v) for k, v in b.link.items()])
+                    [(*k, *v) for k, v in b.link.items()],
+                )
                 db.executemany(
-                    "INSERT INTO ieee VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
-                    "first = min(first, excluded.first), last = max(last, excluded.last)",
-                    [(*k, f, la) for k, (f, la) in b.ieee.items()])
+                    "INSERT INTO ieee VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET first = min(first, excluded.first), last = max(last, excluded.last)",
+                    [(*k, f, la) for k, (f, la) in b.ieee.items()],
+                )
                 self._insert_events(b.events)
                 db.executemany(
                     "INSERT INTO dev_sniffer_min VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
                     "n = n + excluded.n, rssi_sum = rssi_sum + excluded.rssi_sum, "
                     "rssi_min = min(rssi_min, excluded.rssi_min), rssi_max = max(rssi_max, excluded.rssi_max)",
-                    [(*k, *v) for k, v in b.sniff.items()])
+                    [(*k, *v) for k, v in b.sniff.items()],
+                )
                 for rel, (offset, frames) in b.files.items():
                     db.execute(
                         "INSERT INTO files (rel, offset, frames) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET "
                         "offset = max(offset, excluded.offset), frames = max(frames, excluded.frames)",
-                        (rel, offset, frames))
+                        (rel, offset, frames),
+                    )
                 db.execute("COMMIT")
             except Exception:
                 db.execute("ROLLBACK")
@@ -228,10 +257,10 @@ class Store:
     def _insert_events(self, events: list[dict]) -> None:
         self.db.executemany(
             "INSERT INTO events (ts, kind, addr, other, ieee, detail, file, n) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [(e["ts"], e["kind"], e["addr"], e["other"], e["ieee"], e["detail"], e["file"], e["n"]) for e in events])
+            [(e["ts"], e["kind"], e["addr"], e["other"], e["ieee"], e["detail"], e["file"], e["n"]) for e in events],
+        )
 
-    def write_decoded(self, rel: str, offset: int, frames: int, events: list[dict], cmds: dict, links: dict,
-                      ota: dict | None = None) -> None:
+    def write_decoded(self, rel: str, offset: int, frames: int, events: list[dict], cmds: dict, links: dict, ota: dict | None = None) -> None:
         """What the tshark pass found in one stretch of a capture file."""
         with self.lock:
             db = self.db
@@ -244,20 +273,22 @@ class Store:
                     "offset_max = max(offset_max, excluded.offset_max), size = max(size, excluded.size), "
                     "offset_min = CASE WHEN offset_min IS NULL THEN excluded.offset_min "
                     "WHEN excluded.offset_min IS NULL THEN offset_min ELSE min(offset_min, excluded.offset_min) END",
-                    [(*k, *(list(v) + [None])[:4]) for k, v in (ota or {}).items()])
-                db.executemany(
-                    "INSERT INTO cmd_min VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n",
-                    [(*k, n) for k, n in cmds.items()])
+                    [(*k, *[*v, None][:4]) for k, v in (ota or {}).items()],
+                )
+                db.executemany("INSERT INTO cmd_min VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n", [(*k, n) for k, n in cmds.items()])
                 db.executemany(
                     "INSERT INTO links VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET "
                     "n = n + excluded.n, in_sum = in_sum + excluded.in_sum, out_sum = out_sum + excluded.out_sum, "
                     "last_in = CASE WHEN excluded.last_ts >= last_ts THEN excluded.last_in ELSE last_in END, "
                     "last_out = CASE WHEN excluded.last_ts >= last_ts THEN excluded.last_out ELSE last_out END, "
                     "last_ts = max(last_ts, excluded.last_ts)",
-                    [(*k, *v) for k, v in links.items()])
+                    [(*k, *v) for k, v in links.items()],
+                )
                 db.execute(
                     "INSERT INTO files (rel, ev_offset, ev_frames) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET "
-                    "ev_offset = excluded.ev_offset, ev_frames = excluded.ev_frames", (rel, offset, frames))
+                    "ev_offset = excluded.ev_offset, ev_frames = excluded.ev_frames",
+                    (rel, offset, frames),
+                )
                 db.execute("COMMIT")
             except Exception:
                 db.execute("ROLLBACK")
@@ -280,7 +311,8 @@ class Store:
                     "buffered = buffered + excluded.buffered, backlog_max = max(backlog_max, excluded.backlog_max), "
                     "crc = crc + excluded.crc, heard = heard + excluded.heard, solo = solo + excluded.solo, "
                     "total = total + excluded.total",
-                    [(sid, m, *r) for (sid, m), r in rows.items()])
+                    [(sid, m, *r) for (sid, m), r in rows.items()],
+                )
                 self._insert_events(events)
                 db.execute("COMMIT")
             except Exception:
@@ -305,8 +337,7 @@ class Store:
                         db.execute(f"DELETE FROM {table} WHERE minute >= ? AND minute < ?", span)
                     db.execute(f"UPDATE net_min SET {net} WHERE minute >= ? AND minute < ?", span)
                     db.execute("DELETE FROM net_min WHERE minute >= ? AND minute < ? AND dropped = 0", span)
-                    db.execute("UPDATE sniffer_health SET heard = 0, solo = 0, total = 0 "
-                               "WHERE minute >= ? AND minute < ?", span)
+                    db.execute("UPDATE sniffer_health SET heard = 0, solo = 0, total = 0 WHERE minute >= ? AND minute < ?", span)
                     for table in ("hops", "links", "link_tx"):
                         db.execute(f"DELETE FROM {table} WHERE hour = ?", (int(start // 3600) * 3600,))
                     db.execute("DELETE FROM events WHERE file = ?", (rel,))
@@ -319,8 +350,7 @@ class Store:
     def connected_minutes(self, start: float, end: float) -> dict[int, set[str]]:
         """Minute -> the sniffers connected some of it."""
         out: dict[int, set[str]] = {}
-        for r in self._all("SELECT sniffer, minute FROM sniffer_health WHERE up_s > 0 AND minute >= ? AND minute < ?",
-                           (start, end)):
+        for r in self._all("SELECT sniffer, minute FROM sniffer_health WHERE up_s > 0 AND minute >= ? AND minute < ?", (start, end)):
             out.setdefault(r["minute"], set()).add(r["sniffer"])
         return out
 
@@ -332,16 +362,35 @@ class Store:
             "min(rssi_min) mn, max(rssi_max) mx, sum(buffered) buf, max(backlog_max) bl, sum(crc) crc, "
             "sum(heard) heard, sum(solo) solo, sum(total) total "
             "FROM sniffer_health WHERE sniffer = ? AND minute >= ? GROUP BY b ORDER BY b",
-            (bucket, bucket, sniffer, int(since // 60) * 60))
-        return [[r["b"], r["up"], r["dis"], round(r["rs"] / r["rn"], 1) if r["rn"] else None, r["mn"], r["mx"],
-                 r["buf"], r["bl"], r["crc"], r["heard"], r["solo"], r["total"]] for r in rows]
+            (bucket, bucket, sniffer, int(since // 60) * 60),
+        )
+        return [
+            [
+                r["b"],
+                r["up"],
+                r["dis"],
+                round(r["rs"] / r["rn"], 1) if r["rn"] else None,
+                r["mn"],
+                r["mx"],
+                r["buf"],
+                r["bl"],
+                r["crc"],
+                r["heard"],
+                r["solo"],
+                r["total"],
+            ]
+            for r in rows
+        ]
 
     def sniffer_totals(self, sniffer: str, since: float) -> dict:
-        r = self._all("SELECT coalesce(sum(up_s), 0) up_s, coalesce(sum(disconnects), 0) disconnects, "
-                      "coalesce(sum(buffered), 0) buffered, coalesce(max(backlog_max), 0) backlog_max, "
-                      "coalesce(sum(crc), 0) crc, min(rssi_min) rssi_min, count(*) minutes, "
-                      "coalesce(sum(heard), 0) heard, coalesce(sum(solo), 0) solo, coalesce(sum(total), 0) total "
-                      "FROM sniffer_health WHERE sniffer = ? AND minute >= ?", (sniffer, int(since // 60) * 60))[0]
+        r = self._all(
+            "SELECT coalesce(sum(up_s), 0) up_s, coalesce(sum(disconnects), 0) disconnects, "
+            "coalesce(sum(buffered), 0) buffered, coalesce(max(backlog_max), 0) backlog_max, "
+            "coalesce(sum(crc), 0) crc, min(rssi_min) rssi_min, count(*) minutes, "
+            "coalesce(sum(heard), 0) heard, coalesce(sum(solo), 0) solo, coalesce(sum(total), 0) total "
+            "FROM sniffer_health WHERE sniffer = ? AND minute >= ?",
+            (sniffer, int(since // 60) * 60),
+        )[0]
         return dict(r)
 
     def device_sniffers(self, since: float, addr: str | None = None) -> list[dict]:
@@ -350,24 +399,34 @@ class Store:
         if addr:
             where += " AND addr = ?"
             args.append(addr)
-        return [{"addr": r["addr"], "sniffer": r["sniffer"], "n": r["n"], "rssi_avg": round(r["rs"] / r["n"], 1),
-                 "rssi_min": r["mn"], "rssi_max": r["mx"]} for r in self._all(
-            "SELECT addr, sniffer, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
-            f"FROM dev_sniffer_min WHERE {where} GROUP BY addr, sniffer", args)]
+        return [
+            {"addr": r["addr"], "sniffer": r["sniffer"], "n": r["n"], "rssi_avg": round(r["rs"] / r["n"], 1), "rssi_min": r["mn"], "rssi_max": r["mx"]}
+            for r in self._all(
+                "SELECT addr, sniffer, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
+                f"FROM dev_sniffer_min WHERE {where} GROUP BY addr, sniffer",
+                args,
+            )
+        ]
 
     def device_sniffer_hourly(self, start: float, end: float) -> list[dict]:
         """Per device, sniffer and hour between `start` and `end`: frames and RSSI sum (for baselines)."""
-        return [dict(r) for r in self._all(
-            "SELECT addr, sniffer, (minute / 3600) * 3600 h, sum(n) n, sum(rssi_sum) rs FROM dev_sniffer_min "
-            "WHERE minute >= ? AND minute < ? GROUP BY addr, sniffer, h", (int(start // 60) * 60, int(end // 60) * 60))]
+        return [
+            dict(r)
+            for r in self._all(
+                "SELECT addr, sniffer, (minute / 3600) * 3600 h, sum(n) n, sum(rssi_sum) rs FROM dev_sniffer_min "
+                "WHERE minute >= ? AND minute < ? GROUP BY addr, sniffer, h",
+                (int(start // 60) * 60, int(end // 60) * 60),
+            )
+        ]
 
     def device_sniffer_series(self, addr: str, since: float, bucket: int) -> dict[str, list[list]]:
         """sniffer -> [[bucket, avg RSSI, min, max, frames]] for one device."""
         out: dict[str, list[list]] = {}
         for r in self._all(
-                "SELECT sniffer, (minute / ?) * ? b, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
-                "FROM dev_sniffer_min WHERE addr = ? AND minute >= ? GROUP BY sniffer, b ORDER BY b",
-                (bucket, bucket, addr, int(since // 60) * 60)):
+            "SELECT sniffer, (minute / ?) * ? b, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
+            "FROM dev_sniffer_min WHERE addr = ? AND minute >= ? GROUP BY sniffer, b ORDER BY b",
+            (bucket, bucket, addr, int(since // 60) * 60),
+        ):
             out.setdefault(r["sniffer"], []).append([r["b"], round(r["rs"] / r["n"], 1), r["mn"], r["mx"], r["n"]])
         return out
 
@@ -377,8 +436,10 @@ class Store:
         totals: dict[str, dict[str, dict]] = {}
         sparks: dict[str, dict[str, dict[int, float]]] = {}
         for r in self._all(
-                "SELECT addr, sniffer, (minute / ?) * ? b, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
-                "FROM dev_sniffer_min WHERE minute >= ? GROUP BY addr, sniffer, b", (bucket, bucket, int(since // 60) * 60)):
+            "SELECT addr, sniffer, (minute / ?) * ? b, sum(n) n, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx "
+            "FROM dev_sniffer_min WHERE minute >= ? GROUP BY addr, sniffer, b",
+            (bucket, bucket, int(since // 60) * 60),
+        ):
             t = totals.setdefault(r["addr"], {}).get(r["sniffer"])
             if t is None:
                 totals[r["addr"]][r["sniffer"]] = {"n": r["n"], "rs": r["rs"], "mn": r["mn"], "mx": r["mx"]}
@@ -392,9 +453,12 @@ class Store:
 
     def crc_minutes(self, sniffer: str, since: float) -> list[tuple[int, int]]:
         """(minute, damaged UART messages) for the minutes that had any."""
-        return [(r["minute"], r["crc"]) for r in self._all(
-            "SELECT minute, crc FROM sniffer_health WHERE sniffer = ? AND minute >= ? AND crc > 0 ORDER BY minute",
-            (sniffer, int(since // 60) * 60))]
+        return [
+            (r["minute"], r["crc"])
+            for r in self._all(
+                "SELECT minute, crc FROM sniffer_health WHERE sniffer = ? AND minute >= ? AND crc > 0 ORDER BY minute", (sniffer, int(since // 60) * 60)
+            )
+        ]
 
     def sniffer_ids(self) -> set[str]:
         """Every sniffer the history knows of."""
@@ -448,8 +512,7 @@ class Store:
             if row is None:
                 return
             self.db.execute("DELETE FROM files WHERE rel = ?", (old,))
-            self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)",
-                            (new, row["offset"], row["frames"], row["ev_offset"], row["ev_frames"]))
+            self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)", (new, row["offset"], row["frames"], row["ev_offset"], row["ev_frames"]))
             self.db.execute("UPDATE events SET file = ? WHERE file = ?", (new, old))
 
     def seen(self) -> dict[str, tuple]:
@@ -473,18 +536,20 @@ class Store:
             "sum(lqi_sum) lqi_sum, sum(uni) uni, sum(retry) retry, sum(relay) relay, sum(poll) poll, "
             "sum(msgs) msgs, sum(rx) rx, sum(noack) noack, sum(air) air, count(*) minutes, max(minute) last_minute, "
             "min(CASE WHEN tx > 0 OR msgs > 0 THEN minute END) first_minute "
-            "FROM dev_min WHERE minute >= ? GROUP BY addr", (int(since // 60) * 60,))
+            "FROM dev_min WHERE minute >= ? GROUP BY addr",
+            (int(since // 60) * 60,),
+        )
         return {r["addr"]: dict(r) for r in rows}
 
     def device_sparks(self, since: float, bucket: int) -> dict[str, list]:
         """Per device and bucket: [bucket start, avg RSSI or None, frames sent, messages]."""
         rows = self._all(
-            "SELECT addr, (minute / ?) * ? b, sum(tx) tx, sum(rssi_sum) rs, sum(msgs) msgs FROM dev_min "
-            "WHERE minute >= ? GROUP BY addr, b ORDER BY b", (bucket, bucket, int(since // 60) * 60))
+            "SELECT addr, (minute / ?) * ? b, sum(tx) tx, sum(rssi_sum) rs, sum(msgs) msgs FROM dev_min WHERE minute >= ? GROUP BY addr, b ORDER BY b",
+            (bucket, bucket, int(since // 60) * 60),
+        )
         out: dict[str, list] = {}
         for r in rows:
-            out.setdefault(r["addr"], []).append(
-                [r["b"], round(r["rs"] / r["tx"], 1) if r["tx"] else None, r["tx"], r["msgs"]])
+            out.setdefault(r["addr"], []).append([r["b"], round(r["rs"] / r["tx"], 1) if r["tx"] else None, r["tx"], r["msgs"]])
         return out
 
     def device_series(self, addr: str, since: float, bucket: int) -> list[list]:
@@ -492,20 +557,40 @@ class Store:
             "SELECT (minute / ?) * ? b, sum(tx) tx, sum(rssi_sum) rs, min(rssi_min) mn, max(rssi_max) mx, "
             "sum(lqi_sum) ls, sum(uni) uni, sum(retry) retry, sum(relay) relay, sum(poll) poll, sum(msgs) msgs, "
             "sum(rx) rx, sum(noack) noack, sum(air) air FROM dev_min WHERE addr = ? AND minute >= ? "
-            "GROUP BY b ORDER BY b", (bucket, bucket, addr, int(since // 60) * 60))
-        return [[r["b"], r["tx"], round(r["rs"] / r["tx"], 1) if r["tx"] else None, r["mn"], r["mx"],
-                 round(r["ls"] / r["tx"]) if r["tx"] else None, r["uni"], r["retry"], r["relay"], r["poll"],
-                 r["msgs"], r["rx"], r["noack"], r["air"]] for r in rows]
+            "GROUP BY b ORDER BY b",
+            (bucket, bucket, addr, int(since // 60) * 60),
+        )
+        return [
+            [
+                r["b"],
+                r["tx"],
+                round(r["rs"] / r["tx"], 1) if r["tx"] else None,
+                r["mn"],
+                r["mx"],
+                round(r["ls"] / r["tx"]) if r["tx"] else None,
+                r["uni"],
+                r["retry"],
+                r["relay"],
+                r["poll"],
+                r["msgs"],
+                r["rx"],
+                r["noack"],
+                r["air"],
+            ]
+            for r in rows
+        ]
 
     def net_series(self, since: float, bucket: int) -> list[list]:
         rows = self._all(
-            f"SELECT (minute / ?) * ? b, {', '.join(f'sum({f}) {f}' for f in NET_FIELDS)} FROM net_min "
-            "WHERE minute >= ? GROUP BY b ORDER BY b", (bucket, bucket, int(since // 60) * 60))
+            f"SELECT (minute / ?) * ? b, {', '.join(f'sum({f}) {f}' for f in NET_FIELDS)} FROM net_min WHERE minute >= ? GROUP BY b ORDER BY b",
+            (bucket, bucket, int(since // 60) * 60),
+        )
         return [[r["b"], *(r[f] for f in NET_FIELDS)] for r in rows]
 
     def net_totals(self, since: float) -> dict:
-        r = self._all(f"SELECT {', '.join(f'coalesce(sum({f}), 0) {f}' for f in NET_FIELDS)}, count(*) minutes "
-                      "FROM net_min WHERE minute >= ?", (int(since // 60) * 60,))[0]
+        r = self._all(
+            f"SELECT {', '.join(f'coalesce(sum({f}), 0) {f}' for f in NET_FIELDS)}, count(*) minutes FROM net_min WHERE minute >= ?", (int(since // 60) * 60,)
+        )[0]
         return dict(r)
 
     def cmd_series(self, since: float, bucket: int, addr: str | None = None) -> list[list]:
@@ -513,15 +598,13 @@ class Store:
         if addr:
             where += " AND addr = ?"
             args.append(addr)
-        rows = self._all(f"SELECT (minute / ?) * ? b, cmd, sum(n) n FROM cmd_min WHERE {where} GROUP BY b, cmd ORDER BY b",
-                         args)
+        rows = self._all(f"SELECT (minute / ?) * ? b, cmd, sum(n) n FROM cmd_min WHERE {where} GROUP BY b, cmd ORDER BY b", args)
         return [[r["b"], r["cmd"], r["n"]] for r in rows]
 
     def cmd_totals(self, since: float) -> dict[str, dict[str, int]]:
         """addr -> {command: count}"""
         out: dict[str, dict[str, int]] = {}
-        for r in self._all("SELECT addr, cmd, sum(n) n FROM cmd_min WHERE minute >= ? GROUP BY addr, cmd",
-                           (int(since // 60) * 60,)):
+        for r in self._all("SELECT addr, cmd, sum(n) n FROM cmd_min WHERE minute >= ? GROUP BY addr, cmd", (int(since // 60) * 60,)):
             out.setdefault(r["addr"], {})[r["cmd"]] = r["n"]
         return out
 
@@ -530,9 +613,14 @@ class Store:
         if addr:
             where += " AND ? IN (mac_src, mac_dst, nwk_src, nwk_dst)"
             args.append(addr)
-        return [dict(r) for r in self._all(
-            f"SELECT mac_src, mac_dst, nwk_src, nwk_dst, sum(n) n, sum(rssi_sum) rssi_sum FROM hops WHERE {where} "
-            "GROUP BY mac_src, mac_dst, nwk_src, nwk_dst", args)]
+        return [
+            dict(r)
+            for r in self._all(
+                f"SELECT mac_src, mac_dst, nwk_src, nwk_dst, sum(n) n, sum(rssi_sum) rssi_sum FROM hops WHERE {where} "
+                "GROUP BY mac_src, mac_dst, nwk_src, nwk_dst",
+                args,
+            )
+        ]
 
     def links(self, since: float, addr: str | None = None) -> list[dict]:
         """Link Status costs per (router, neighbour): latest and average since `since`."""
@@ -542,22 +630,37 @@ class Store:
             args.append(addr)
         rows = self._all(
             "SELECT router, neighbor, sum(n) n, sum(in_sum) in_sum, sum(out_sum) out_sum, max(last_ts) last_ts "
-            f"FROM links WHERE {where} GROUP BY router, neighbor", args)
-        latest = {(r["router"], r["neighbor"]): (r["last_in"], r["last_out"]) for r in self._all(
-            f"SELECT router, neighbor, last_in, last_out, max(last_ts) FROM links WHERE {where} "
-            "GROUP BY router, neighbor", args)}
+            f"FROM links WHERE {where} GROUP BY router, neighbor",
+            args,
+        )
+        latest = {
+            (r["router"], r["neighbor"]): (r["last_in"], r["last_out"])
+            for r in self._all(f"SELECT router, neighbor, last_in, last_out, max(last_ts) FROM links WHERE {where} GROUP BY router, neighbor", args)
+        }
         out = []
         for r in rows:
             last_in, last_out = latest.get((r["router"], r["neighbor"]), (None, None))
-            out.append({"router": r["router"], "neighbor": r["neighbor"], "n": r["n"],
-                        "in_avg": round(r["in_sum"] / r["n"], 1), "out_avg": round(r["out_sum"] / r["n"], 1),
-                        "last_in": last_in, "last_out": last_out, "last_ts": r["last_ts"]})
+            out.append(
+                {
+                    "router": r["router"],
+                    "neighbor": r["neighbor"],
+                    "n": r["n"],
+                    "in_avg": round(r["in_sum"] / r["n"], 1),
+                    "out_avg": round(r["out_sum"] / r["n"], 1),
+                    "last_in": last_in,
+                    "last_out": last_out,
+                    "last_ts": r["last_ts"],
+                }
+            )
         return out
 
     def link_series(self, router: str, since: float) -> list[dict]:
-        return [dict(r) for r in self._all(
-            "SELECT hour, neighbor, n, in_sum, out_sum FROM links WHERE router = ? AND hour >= ? ORDER BY hour",
-            (router, int(since // 3600) * 3600))]
+        return [
+            dict(r)
+            for r in self._all(
+                "SELECT hour, neighbor, n, in_sum, out_sum FROM links WHERE router = ? AND hour >= ? ORDER BY hour", (router, int(since // 3600) * 3600)
+            )
+        ]
 
     def events(self, since: float, addr: str | None = None, limit: int = 200, sniffer: str | None = None) -> list[dict]:
         """Events since `since`: one device's, one sniffer's (`sniffer`, with the app's own such as
@@ -571,9 +674,10 @@ class Store:
             args += [addr, addr]
         else:
             where += " AND addr NOT IN ('sniffer', 'z2m')"
-        return [dict(r) for r in self._all(
-            f"SELECT ts, kind, addr, other, ieee, detail, file, n FROM events WHERE {where} ORDER BY ts DESC LIMIT ?",
-            (*args, limit))]
+        return [
+            dict(r)
+            for r in self._all(f"SELECT ts, kind, addr, other, ieee, detail, file, n FROM events WHERE {where} ORDER BY ts DESC LIMIT ?", (*args, limit))
+        ]
 
     def event_counts(self, since: float) -> dict[str, dict[str, int]]:
         """addr -> {kind: count}; route errors count distinct minutes (a router resends its Network
@@ -581,22 +685,26 @@ class Store:
         out: dict[str, dict[str, int]] = {}
         kinds = ", ".join(f"'{k}'" for k in ROUTE_KINDS)
         for r in self._all(
-                "SELECT addr, kind, CASE WHEN kind IN (" + kinds + ") THEN count(DISTINCT CAST(ts / 60 AS INTEGER)) "
-                "ELSE count(*) END n FROM events WHERE ts >= ? AND addr NOT IN ('sniffer', 'z2m') GROUP BY addr, kind",
-                (since,)):
+            "SELECT addr, kind, CASE WHEN kind IN (" + kinds + ") THEN count(DISTINCT CAST(ts / 60 AS INTEGER)) "
+            "ELSE count(*) END n FROM events WHERE ts >= ? AND addr NOT IN ('sniffer', 'z2m') GROUP BY addr, kind",
+            (since,),
+        ):
             out.setdefault(r["addr"], {})[r["kind"]] = r["n"]
         # route errors also count against the router that reported them (its forwarding failed)
-        for r in self._all("SELECT other, count(DISTINCT CAST(ts / 60 AS INTEGER)) n FROM events WHERE ts >= ? "
-                           "AND kind = 'network_status' AND other != '' GROUP BY other", (since,)):
+        for r in self._all(
+            "SELECT other, count(DISTINCT CAST(ts / 60 AS INTEGER)) n FROM events WHERE ts >= ? AND kind = 'network_status' AND other != '' GROUP BY other",
+            (since,),
+        ):
             out.setdefault(r["other"], {})["network_status_reported"] = r["n"]
         return out
 
     def event_minutes(self, since: float, kinds: tuple[str, ...]) -> list[tuple[int, str, str]]:
         """(minute, addr, kind) once per minute, for spotting network-wide trouble."""
         marks = ", ".join("?" * len(kinds))
-        return [(r["m"], r["addr"], r["kind"]) for r in self._all(
-            f"SELECT DISTINCT CAST(ts / 60 AS INTEGER) * 60 m, addr, kind FROM events WHERE ts >= ? AND kind IN ({marks})",
-            (since, *kinds))]
+        return [
+            (r["m"], r["addr"], r["kind"])
+            for r in self._all(f"SELECT DISTINCT CAST(ts / 60 AS INTEGER) * 60 m, addr, kind FROM events WHERE ts >= ? AND kind IN ({marks})", (since, *kinds))
+        ]
 
     def marks(self, since: float, addr: str | None = None, sniffer: str | None = None) -> list[dict]:
         """What goes on the charts as a marker: Zigbee2MQTT's restarts and device events, firmware
@@ -605,8 +713,7 @@ class Store:
         where, args = f"ts >= ? AND kind IN ({kinds})", [since, *MARK_KINDS]
         sk = ", ".join(f"'{k}'" for k in DEVICE_SNIFFER_MARKS)
         if addr:
-            where += (" AND (addr = ? OR (addr = 'z2m' AND kind IN ('z2m_online', 'z2m_offline', 'z2m_restart'))"
-                      f" OR (addr = 'sniffer' AND kind IN ({sk})))")
+            where += f" AND (addr = ? OR (addr = 'z2m' AND kind IN ('z2m_online', 'z2m_offline', 'z2m_restart')) OR (addr = 'sniffer' AND kind IN ({sk})))"
             args.append(addr)
         elif sniffer:
             where += " AND ((addr = 'sniffer' AND other IN (?, 'app')) OR addr = 'z2m')"
@@ -622,42 +729,55 @@ class Store:
         if src:
             where += " AND src = ?"
             args.append(src)
-        return [dict(r) for r in self._all(
-            f"SELECT src, dst, sum(uni) uni, sum(retry) retry, sum(noack) noack FROM link_tx WHERE {where} "
-            "GROUP BY src, dst", args)]
+        return [
+            dict(r) for r in self._all(f"SELECT src, dst, sum(uni) uni, sum(retry) retry, sum(noack) noack FROM link_tx WHERE {where} GROUP BY src, dst", args)
+        ]
 
     def ota(self, since: float) -> dict[str, dict]:
         """Firmware-update blocks per device: total, first and last minute, highest offset, image size."""
         out = {}
-        for r in self._all("SELECT addr, sum(blocks) blocks, min(minute) first, max(minute) last, "
-                           "max(offset_max) offset_max, max(size) size FROM ota_min WHERE minute >= ? GROUP BY addr",
-                           (int(since // 60) * 60,)):
+        for r in self._all(
+            "SELECT addr, sum(blocks) blocks, min(minute) first, max(minute) last, "
+            "max(offset_max) offset_max, max(size) size FROM ota_min WHERE minute >= ? GROUP BY addr",
+            (int(since // 60) * 60,),
+        ):
             out[r["addr"]] = dict(r)
         return out
 
     def ota_rows(self, since: float) -> list[tuple]:
         """(minute, device, blocks, lowest block offset, highest offset, image size), oldest first: the
         firmware downloads minute by minute."""
-        return [(r["minute"], r["addr"], r["blocks"], r["offset_min"], r["offset_max"], r["size"]) for r in self._all(
-            "SELECT minute, addr, blocks, offset_min, offset_max, size FROM ota_min WHERE minute >= ? ORDER BY minute",
-            (int(since // 60) * 60,))]
+        return [
+            (r["minute"], r["addr"], r["blocks"], r["offset_min"], r["offset_max"], r["size"])
+            for r in self._all(
+                "SELECT minute, addr, blocks, offset_min, offset_max, size FROM ota_min WHERE minute >= ? ORDER BY minute", (int(since // 60) * 60,)
+            )
+        ]
 
     def ota_minutes(self, since: float) -> list[tuple[int, str]]:
-        return [(r["minute"], r["addr"]) for r in self._all(
-            "SELECT minute, addr FROM ota_min WHERE minute >= ? AND blocks > 0", (int(since // 60) * 60,))]
+        return [(r["minute"], r["addr"]) for r in self._all("SELECT minute, addr FROM ota_min WHERE minute >= ? AND blocks > 0", (int(since // 60) * 60,))]
 
     def device_hourly(self, start: float, end: float) -> list[dict]:
         """Per device and hour between `start` and `end`: the counters a baseline is made of."""
-        return [dict(r) for r in self._all(
-            "SELECT addr, (minute / 3600) * 3600 h, sum(tx) tx, sum(rssi_sum) rs, sum(uni) uni, sum(retry) retry, "
-            "sum(relay) relay, sum(msgs) msgs, count(*) minutes FROM dev_min WHERE minute >= ? AND minute < ? "
-            "GROUP BY addr, h", (int(start // 60) * 60, int(end // 60) * 60))]
+        return [
+            dict(r)
+            for r in self._all(
+                "SELECT addr, (minute / 3600) * 3600 h, sum(tx) tx, sum(rssi_sum) rs, sum(uni) uni, sum(retry) retry, "
+                "sum(relay) relay, sum(msgs) msgs, count(*) minutes FROM dev_min WHERE minute >= ? AND minute < ? "
+                "GROUP BY addr, h",
+                (int(start // 60) * 60, int(end // 60) * 60),
+            )
+        ]
 
     def device_hours(self, addr: str, since: float) -> list[tuple[int, int]]:
         """(hour, frames to or from the device) for each hour it was heard in."""
-        return [(r["h"], r["n"]) for r in self._all(
-            "SELECT (minute / 3600) * 3600 h, sum(tx) + sum(rx) n FROM dev_min WHERE addr = ? AND minute >= ? "
-            "GROUP BY h ORDER BY h DESC", (addr, int(since // 60) * 60))]
+        return [
+            (r["h"], r["n"])
+            for r in self._all(
+                "SELECT (minute / 3600) * 3600 h, sum(tx) + sum(rx) n FROM dev_min WHERE addr = ? AND minute >= ? GROUP BY h ORDER BY h DESC",
+                (addr, int(since // 60) * 60),
+            )
+        ]
 
     def last_frame_minute(self) -> int | None:
         r = self._all("SELECT max(minute) m FROM net_min WHERE ours > 0")[0]
