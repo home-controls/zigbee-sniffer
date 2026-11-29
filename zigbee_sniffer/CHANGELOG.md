@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.3
+
+- **On Home Controls UI 2.2.0**, the shared kit that was the Zigbee UI kit (now
+  [home-controls/home-controls-ui](https://github.com/home-controls/home-controls-ui)). The page's own
+  styles use the kit's spacing, corner and type steps, and its cards, search boxes, segmented controls
+  and pills are the kit's, so it lines up with the other apps. Nothing it shows or does changed.
+- The app menu calls the bridge **Stick Bridge** ("Radio sticks on Ethernet"), with its own logo: it
+  carries any radio stick, not only Zigbee. Zigbee Sniffer keeps the Zigbee logo. The menu also finds
+  Control4 Studio when it is installed.
+
 ## 0.7.2
 
 - **Ready-made images**: releases are built on GitHub, so installing or updating downloads a finished

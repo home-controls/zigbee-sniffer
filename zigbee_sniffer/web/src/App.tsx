@@ -32,11 +32,11 @@ const PAGES = new Set([...NAV.map((n) => n.id), "device"]);
 const RANGED = new Set(["overview", "devices", "device", "mesh", "sniffer", "map"]);
 
 export function App() {
-  // the other Zigbee apps for the menu (found through Home Assistant); before any early return
+  // the other Home Controls apps for the menu (found through Home Assistant); before any early return
   const family = useFamily();
   const s = status.value;
-  if (!s && !statusDown.value) return <Splash>Connecting…</Splash>;
-  if (!s) return <Splash>Can't reach the Zigbee Sniffer app, retrying…</Splash>;
+  if (!s && !statusDown.value) return <Splash app="sniffer">Connecting…</Splash>;
+  if (!s) return <Splash app="sniffer">Can't reach the Zigbee Sniffer app, retrying…</Splash>;
   const r = where.value;
   const page = PAGES.has(r.page) ? r.page : "overview";
   // a new key per route: each visit starts fresh (its own polling, nothing left over)

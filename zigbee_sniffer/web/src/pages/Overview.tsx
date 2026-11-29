@@ -182,7 +182,7 @@ function Body({ d, s }: { d: any; s: any }) {
           )}
         </div>
       </div>
-      {s && <p class="foot">History since {s.history_since ? f.when(s.history_since) : "—"} · {f.bytes(s.history_bytes)} · captures kept {s.retention_days} days · {s.time_zone}</p>}
+      {s && <p class="foot t-small">History since {s.history_since ? f.when(s.history_since) : "—"} · {f.bytes(s.history_bytes)} · captures kept {s.retention_days} days · {s.time_zone}</p>}
     </>
   );
 }

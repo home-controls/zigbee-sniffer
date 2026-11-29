@@ -4,7 +4,7 @@
 // who it talks with over the air, events and its latest frames.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Card, Chip, KV } from "../kit/ui";
+import { Card, Chip, KV, Search, Seg } from "../kit/ui";
 import { Icon } from "../kit/icons";
 import { api, post, sleep } from "../api";
 import { usePoll } from "../poll";
@@ -51,10 +51,10 @@ function Head({ d, busy, onPing, hoursOpen, onHours }: { d: any; busy: boolean; 
   const live = dev.last_seen && Date.now() / 1000 - dev.last_seen < 120;
   const canPing = dev.known && dev.type !== "Coordinator";
   return (
-    <div class="card dev-head">
+    <Card class="dev-head">
       <div class="dev-id">
         <h1>{dev.name || dev.addr}</h1>
-        <div class="facts">
+        <div class="facts t-small">
           <Chip tone="muted">{f.TYPE_WORD[dev.type] || "Not in Zigbee2MQTT"}</Chip>
           {(dev.vendor || dev.model) && <span>{[dev.vendor, dev.model].filter(Boolean).join(" · ")}</span>}
           {dev.power && <span>{dev.power}</span>}
@@ -74,7 +74,7 @@ function Head({ d, busy, onPing, hoursOpen, onHours }: { d: any; busy: boolean; 
         <a class="btn" href={`#/live?addr=${encodeURIComponent(dev.addr)}`}>Watch live</a>
         <button type="button" class="btn" aria-expanded={hoursOpen} onClick={onHours}>Search captures</button>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -99,7 +99,7 @@ function TraceView({ t, running }: { t: any; running: boolean }) {
                   {i === 0 && <span class="hop"><AddrLabel addr={s.from} name={s.from_name || s.from} /></span>}
                   <span class="hop-link" title={`${s.from_name || s.from} → ${s.to_name || s.to}: heard at ${s.rssi} dBm, ${s.tries} ${s.tries === 1 ? "try" : "tries"}, ${s.acked ? "ACK heard" : "no ACK heard"}, ${s.ms} ms`}>
                     <span class="arr">→</span>
-                    <small>{f.num(s.rssi)} dBm{s.tries > 1 && <> · <Chip tone="warn">{s.tries} tries</Chip></>}{s.acked ? " · ACK" : <> · <span class="warn-text">no ACK</span></>}</small>
+                    <small class="t-tick">{f.num(s.rssi)} dBm{s.tries > 1 && <> · <Chip tone="warn">{s.tries} tries</Chip></>}{s.acked ? " · ACK" : <> · <span class="warn-text">no ACK</span></>}</small>
                   </span>
                   <span class="hop"><AddrLabel addr={s.to} name={s.to_name || s.to} /></span>
                 </>
@@ -212,11 +212,7 @@ function HoursPanel({ addr, onClose }: { addr: string; onClose: () => void }) {
       actions={<><Hint>stored hours with frames from this device, {f.RANGE_WORD[r]} · each opens Captures filtered to it</Hint>
         <button type="button" class="btn small" onClick={onClose}>Close</button></>}>
       <div class="toolbar">
-        <label class="search">
-          <Icon name="search" size={16} />
-          <input type="search" value={q} placeholder="Also search decoded text (optional)" aria-label="Also search decoded text"
-            onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        </label>
+        <Search value={q} onInput={setQ} placeholder="Also search decoded text (optional)" />
       </div>
       {err ? <p class="note warn"><Icon name="alert" size={16} /> Couldn't list the hours: {err}. <a href={capturesLink({ addr })}>Open Captures for this device (newest hour)</a></p>
         : !hours ? <Loading>Looking through the stored hours…</Loading>
@@ -276,7 +272,7 @@ function Body({ d }: { d: any }) {
   const sess: any[] = ota && Array.isArray(ota.sessions) ? ota.sessions : [];
   const routes = (list: any[], word: string) => list.length > 0 && (
     <>
-      <tr class="grp"><td colSpan={2}>{word}</td></tr>
+      <tr class="grp t-small"><td colSpan={2}>{word}</td></tr>
       {list.map((x) => (
         <tr>
           <td class="wrap">
@@ -338,10 +334,10 @@ function Body({ d }: { d: any }) {
               {!multi ? "average with the min–max band" : m === "rel" ? "0 = its normal at each sniffer · below 0 = weaker" : "as each sniffer hears it"}
             </Hint>
             {multi && (
-              <div class="seg" role="group" aria-label="Signal chart">
-                <button type="button" aria-pressed={m === "rel"} title="each sniffer against its own normal for this device: 0 is normal" onClick={() => setMode("rel")}>vs normal</button>
-                <button type="button" aria-pressed={m === "abs"} title="as each sniffer hears it" onClick={() => setMode("abs")}>dBm</button>
-              </div>
+              <Seg label="Signal chart" value={m} onChange={setMode} options={[
+                { v: "rel", label: <span title="each sniffer against its own normal for this device: 0 is normal">vs normal</span> },
+                { v: "abs", label: <span title="as each sniffer hears it">dBm</span> },
+              ]} />
             )}
           </>}>
             {sigs.length > 1 && (
@@ -354,11 +350,11 @@ function Body({ d }: { d: any }) {
                       const ch = f.num(x.change);
                       return (
                         <tr>
-                          <td><i class="key line" style={{ background: sc(k >= 0 ? k : i) }} /> {x.name}{x.sniffer === dev.rssi_sniffer && <span class="sub"> hears it best</span>}</td>
+                          <td><i class="key line" style={{ background: sc(k >= 0 ? k : i) }} /> {x.name}{x.sniffer === dev.rssi_sniffer && <span class="t-small muted"> hears it best</span>}</td>
                           <td><Meter avg={f.num(x.rssi_avg)} min={f.num(x.rssi_min)} max={f.num(x.rssi_max)} /></td>
                           <td class="num">{x.normal != null ? Math.round(x.normal) : <span class="muted" title="no 7-day normal at this sniffer yet">—</span>}</td>
                           <td>{ch === null ? <span class="muted">—</span> : Math.abs(ch) < 3 ? <span class="muted">as usual</span>
-                            : <span class={`chg ${ch < 0 ? "down" : "up"}${Math.abs(ch) < 8 ? " small" : ""}`}>{ch < 0 ? "▼" : "▲"} {Math.abs(Math.round(ch))} dB</span>}</td>
+                            : <span class={`chg t-tick ${ch < 0 ? "down" : "up"}${Math.abs(ch) < 8 ? " quiet" : ""}`}>{ch < 0 ? "▼" : "▲"} {Math.abs(Math.round(ch))} dB</span>}</td>
                           <td class="num muted">{f.n(x.n)}</td>
                         </tr>
                       );
@@ -434,7 +430,7 @@ function Body({ d }: { d: any }) {
             <Card title="Firmware" actions={<Hint>Zigbee2MQTT's version · downloads seen on air</Hint>}>
               {fw && <KV rows={[
                 ["Installed", fw.installed || "—"],
-                ["Latest", <>{fw.latest || "—"} {fw.state === "available" ? <span class="tag">update available</span> : fw.state === "idle" ? <span class="sub">up to date</span> : fw.state ? <Chip tone="muted">{fw.state}</Chip> : null}</>],
+                ["Latest", <>{fw.latest || "—"} {fw.state === "available" ? <span class="tag">update available</span> : fw.state === "idle" ? <span class="t-small muted">up to date</span> : fw.state ? <Chip tone="muted">{fw.state}</Chip> : null}</>],
                 ...(fw.notes ? [["Notes", <span class="muted">{fw.notes}</span>] as [string, preact.ComponentChildren]] : []),
               ]} />}
               {sess.length > 0 && (
@@ -444,8 +440,8 @@ function Body({ d }: { d: any }) {
                     <tbody>
                       {sess.slice().reverse().map((o) => (
                         <tr>
-                          <td class="muted nowrap">{f.num(o.started) ? <>{f.hm(o.started)} <span class="sub">{f.ago(o.started)}</span></> : null}</td>
-                          <td><OtaBadge o={o} /> <span class="sub">{otaStatus(o)}</span>{o.result && o.state === "done" && <div class="sub">{o.result}</div>}</td>
+                          <td class="muted nowrap">{f.num(o.started) ? <>{f.hm(o.started)} <span class="t-small muted">{f.ago(o.started)}</span></> : null}</td>
+                          <td><OtaBadge o={o} /> <span class="t-small muted">{otaStatus(o)}</span>{o.result && o.state === "done" && <div class="t-small muted">{o.result}</div>}</td>
                           <td><OtaBar p={o.progress} from={o.from} /></td>
                           <td class="muted">{otaDownload(o)}</td>
                         </tr>
@@ -466,7 +462,7 @@ function Body({ d }: { d: any }) {
                       const h: any[] = hist[nb.addr] || [];
                       return (
                         <tr>
-                          <td><AddrLabel addr={nb.addr} name={nb.name || nb.addr} />{!nb.own && <span class="sub" title="from the neighbour's Link Status"> reported</span>}</td>
+                          <td><AddrLabel addr={nb.addr} name={nb.name || nb.addr} />{!nb.own && <span class="t-small muted" title="from the neighbour's Link Status"> reported</span>}</td>
                           <td><CostChip c={nb.in} /></td><td><CostChip c={nb.out} /></td>
                           <td>{h.length > 1 && <Spark vals={h.map((x) => Math.max(x[1], x[2]))} min={1} max={7} w={70} h={18} color="var(--muted)" />}</td>
                           <td class="muted nowrap">{f.ago(nb.ts)}</td>
