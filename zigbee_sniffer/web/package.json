@@ -5,15 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node src/kit/check.mjs && tsc --noEmit && vite build",
-    "check": "tsc --noEmit",
-    "test": "node --import ./tests/run.mjs --test --test-force-exit \"tests/*.test.ts\""
+    "lint": "biome ci ../..",
+    "format": "biome check --write ../..",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/run.mjs --test --test-force-exit \"tests/*.test.ts\"",
+    "build": "node src/kit/check.mjs && vite build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@preact/signals": "2.11.4",
     "preact": "10.29.8"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@preact/preset-vite": "2.10.6",
     "typescript": "6.0.3",
     "vite": "8.3.5"

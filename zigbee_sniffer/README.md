@@ -487,7 +487,10 @@ ingress path.
 ```
 cd web && npm ci && npm run build   # -> app/static
 npm test                            # the page's pure logic (web/tests)
+npm run check                       # what CI runs: Biome, tsc, the tests, the build
 ```
+
+Biome, Ruff and the CI jobs: [`docs/CODE_STYLE.md`](../docs/CODE_STYLE.md).
 
 Hash routes: `#/overview`, `#/devices`, `#/device/<addr>`, `#/mesh`, `#/map`, `#/live`,
 `#/captures`, `#/sniffer` (Zigbee Studio links to `#/device/<nwk>`). Each page polls while it is open

@@ -83,7 +83,8 @@ Zigbee Sniffer is one of the Home Controls apps, which share one look. It works 
 How it works inside (the protocol, merging several sniffers, the coverage model, the API), and how
 to run it against simulated sniffers: [`zigbee_sniffer/README.md`](zigbee_sniffer/README.md) and
 [`zigbee_sniffer/dev/README.md`](zigbee_sniffer/dev/README.md). The shared look comes from
-[Home Controls UI](https://github.com/home-controls/home-controls-ui).
+[Home Controls UI](https://github.com/home-controls/home-controls-ui). How the code is formatted and
+checked, and what CI runs: [`docs/CODE_STYLE.md`](docs/CODE_STYLE.md).
 
 ## How releases are made
 
