@@ -17,9 +17,9 @@
     "preact": "10.29.8"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@preact/preset-vite": "2.10.6",
     "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   }
 }
