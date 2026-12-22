@@ -21,6 +21,9 @@
  * A board on trial keeps the new image only once it passes its check (the bridge: Wi-Fi up for
  * 30 s; the radio: it hears the bridge, which hears it). Otherwise it rolls back by itself.
  *
+ * Wi-Fi name, password and update token: from the build (sdkconfig.secrets) when it has them, else from
+ * this board's NVS, where the browser flash page writes them (see "settings" below).
+ *
  * LED: slow blink = no Wi-Fi, fast blink = Wi-Fi but no HA connection, mostly on = streaming
  * (flickers off on traffic).
  */
@@ -50,6 +53,7 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "mdns.h"
+#include "nvs.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 
@@ -151,6 +155,80 @@ static bool radio_heard(void)
     return (esp_timer_get_time() - s_last_radio_status_us) < 3000000;
 }
 
+/* ---------------------------------------------------------------- settings */
+
+/*
+ * A build with a Wi-Fi name in it (sdkconfig.secrets) uses its own three values, as always. A build
+ * without one (the ready-made images) reads them from NVS, namespace "bridge": strings "ssid",
+ * "password" and "token". The browser flash page writes that NVS partition (web/flash/nvs.ts), and a
+ * build with its own values stores them there once its Wi-Fi has proved good, so a ready-made image
+ * sent to it later over Wi-Fi finds them.
+ */
+#define SETTINGS_NS "bridge"
+
+static struct {
+    char ssid[33];     /* up to 32 bytes */
+    char password[65]; /* 8-63 characters, or 64 hex digits */
+    char token[80];
+    bool built_in;     /* from the build, not NVS */
+} s_set;
+
+static void setting_read(nvs_handle_t h, const char *key, char *out, size_t size)
+{
+    size_t len = size;
+    if (nvs_get_str(h, key, out, &len) != ESP_OK) {
+        out[0] = '\0';
+    }
+}
+
+static void settings_load(void)
+{
+    if (CONFIG_BRIDGE_WIFI_SSID[0]) {
+        strlcpy(s_set.ssid, CONFIG_BRIDGE_WIFI_SSID, sizeof(s_set.ssid));
+        strlcpy(s_set.password, CONFIG_BRIDGE_WIFI_PASSWORD, sizeof(s_set.password));
+        strlcpy(s_set.token, CONFIG_BRIDGE_UPDATE_TOKEN, sizeof(s_set.token));
+        s_set.built_in = true;
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(SETTINGS_NS, NVS_READONLY, &h) == ESP_OK) {
+        setting_read(h, "ssid", s_set.ssid, sizeof(s_set.ssid));
+        setting_read(h, "password", s_set.password, sizeof(s_set.password));
+        setting_read(h, "token", s_set.token, sizeof(s_set.token));
+        nvs_close(h);
+    }
+}
+
+/* Only once Wi-Fi works with them: an image on trial with a wrong password must not leave it behind
+ * for the image it rolls back to. */
+static void settings_keep(void)
+{
+    static bool done;
+    if (done || !s_set.built_in) {
+        return;
+    }
+    done = true;
+    nvs_handle_t h;
+    esp_err_t    err = nvs_open(SETTINGS_NS, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        /* nvs_set_str writes nothing when the value is already there */
+        err = nvs_set_str(h, "ssid", s_set.ssid);
+        if (err == ESP_OK) {
+            err = nvs_set_str(h, "password", s_set.password);
+        }
+        if (err == ESP_OK) {
+            err = nvs_set_str(h, "token", s_set.token);
+        }
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Storing the settings failed: %s", esp_err_to_name(err));
+    }
+}
+
 /* ---------------------------------------------------------------- Wi-Fi */
 
 /* "zigbee-sniffer-c2e4": the end of the board's Wi-Fi MAC, so several bridges on one network each
@@ -161,6 +239,10 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && (id == WIFI_EVENT_STA_START || id == WIFI_EVENT_STA_DISCONNECTED)) {
         s_wifi_up = false;
+        if (id == WIFI_EVENT_STA_DISCONNECTED) {
+            /* The flash page reads this line and the "Wi-Fi up" one from the USB log. */
+            ESP_LOGW(TAG, "Wi-Fi not joined: reason %u", ((const wifi_event_sta_disconnected_t *)data)->reason);
+        }
         esp_wifi_connect();
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *ev = data;
@@ -188,9 +270,10 @@ static void wifi_init(void)
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
 
     wifi_config_t wc = {0};
-    strlcpy((char *)wc.sta.ssid, CONFIG_BRIDGE_WIFI_SSID, sizeof(wc.sta.ssid));
-    strlcpy((char *)wc.sta.password, CONFIG_BRIDGE_WIFI_PASSWORD, sizeof(wc.sta.password));
-    wc.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    /* Both fields may be full, without a terminating zero (32-byte name, 64-digit key). */
+    memcpy(wc.sta.ssid, s_set.ssid, strnlen(s_set.ssid, sizeof(wc.sta.ssid)));
+    memcpy(wc.sta.password, s_set.password, strnlen(s_set.password, sizeof(wc.sta.password)));
+    wc.sta.threshold.authmode = s_set.password[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     /* With several access points on the same network, the default fast scan joins the first one it
      * hears, however weak. Scan every channel and join the strongest. */
     wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
@@ -556,10 +639,10 @@ static int recv_exact(httpd_req_t *req, uint8_t *buf, size_t len)
 
 static bool authorized(httpd_req_t *req)
 {
-    const char *want = CONFIG_BRIDGE_UPDATE_TOKEN;
+    const char *want = s_set.token;
     if (want[0] == '\0') {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN,
-                            "Updates are off: set CONFIG_BRIDGE_UPDATE_TOKEN in sdkconfig.secrets and flash once over USB");
+                            "Updates are off: this bridge has no update token. Set one over USB (the flash page, or your build's sdkconfig.secrets)");
         return false;
     }
     char got[80] = {0};
@@ -839,7 +922,7 @@ static esp_err_t status_handler(httpd_req_t *req)
              (uint32_t)(esp_timer_get_time() / 1000000), s_client >= 0 ? "true" : "false",
              client_name(s_client_mode), (unsigned)s_psram_bytes, (unsigned)s_ring_bytes, (unsigned)backlog_bytes(),
              s_full_drops, s_legacy_skips, CONFIG_BRIDGE_UART_TX_GPIO, CONFIG_BRIDGE_UART_RX_GPIO, s_uart_frames,
-             s_uart_dec.crc_errors, CONFIG_BRIDGE_UPDATE_TOKEN[0] ? "true" : "false", s_last_update);
+             s_uart_dec.crc_errors, s_set.token[0] ? "true" : "false", s_last_update);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, json);
     return ESP_OK;
@@ -866,8 +949,8 @@ static void http_init(void)
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(srv, &uris[i]);
     }
-    if (!CONFIG_BRIDGE_UPDATE_TOKEN[0]) {
-        ESP_LOGW(TAG, "No CONFIG_BRIDGE_UPDATE_TOKEN: updates over Wi-Fi are off");
+    if (!s_set.token[0]) {
+        ESP_LOGW(TAG, "No update token: updates over Wi-Fi are off");
     }
 }
 
@@ -932,6 +1015,9 @@ static void status_task(void *arg)
             const uint8_t flags = radio_heard() ? SNIFF_PING_RADIO_HEARD : 0;
             uart_send(SNIFF_T_PING, &flags, 1);
             bridge_fw_check(now_us);
+            if (s_wifi_up && now_us - s_wifi_up_since_us >= TRIAL_PASS_US) {
+                settings_keep();
+            }
         }
 
         if (now_us - last_status >= 5000000) {
@@ -966,6 +1052,7 @@ void app_main(void)
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    settings_load();
     bridge_fw_init();
 
 #if CONFIG_BRIDGE_LED_GPIO >= 0
@@ -1013,8 +1100,8 @@ void app_main(void)
     ESP_LOGI(TAG, "Board %s; frame buffer %u KB in %s (PSRAM %u KB)", board_of(BRIDGE_VERSION),
              (unsigned)(s_ring_bytes / 1024), in_psram ? "PSRAM" : "internal RAM", (unsigned)(s_psram_bytes / 1024));
 
-    if (strlen(CONFIG_BRIDGE_WIFI_SSID) == 0) {
-        ESP_LOGE(TAG, "No Wi-Fi name set: copy sdkconfig.secrets.example to sdkconfig.secrets and rebuild");
+    if (!s_set.ssid[0]) {
+        ESP_LOGE(TAG, "No Wi-Fi name set: use the flash page, or build with sdkconfig.secrets");
     }
     wifi_init();
 
