@@ -120,6 +120,12 @@ a.tile:hover .stat {
     background: var(--ok-soft);
     color: var(--ok);
 }
+/* the kit's external link, inside a sentence */
+.ext > svg {
+    display: inline;
+    vertical-align: -2px;
+    margin-left: var(--space-0\.5);
+}
 .note > span {
     color: var(--text);
 }

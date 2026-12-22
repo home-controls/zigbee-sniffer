@@ -106,6 +106,7 @@ The Zigbee Sniffer Home Assistant add-on, the firmware for its sniffer boards, a
 | `zigbee_sniffer/app/` | the Python app (aiohttp server, decoding, the store, the analysis) |
 | `zigbee_sniffer/app/static/` | the built page: **committed build output**, not linted, rebuilt with `npm run build` |
 | `zigbee_sniffer/web/` | the page's source (Preact, Vite), its tests (`web/tests/`) and its npm project |
+| `zigbee_sniffer/web/flash/` | the browser flash page, built to `web/flash-dist/` (not committed); the release puts it on GitHub Pages |
 | `zigbee_sniffer/web/src/kit/` | the Home Controls UI kit, copied in by its sync tool and checked at build by `check.mjs` |
 | `zigbee_sniffer/tests/` | the Python tests (pytest) |
 | `zigbee_sniffer/dev/` | simulated sniffer bridges for running the app on a PC |
@@ -123,8 +124,8 @@ The CI jobs here are `python`, `web`, `firmware`, `addon`, `image` and `repo`:
   the checkout unchanged, because `zigbee_sniffer/app/static/` is committed (the Supervisor builds the add-on image
   without running npm).
 - `firmware` (`Firmware (<board>)`): the radio images for the ESP32-C6 and the ESP32-C5 over USB, which the release puts
-  into the add-on image, and the Wi-Fi bridge for both boards (compiled only: its Wi-Fi settings go into each user's own
-  build). There is no `host-tests` job: no firmware logic is compiled for the host yet.
+  into the add-on image, and the Wi-Fi bridge for both boards (no Wi-Fi settings in it: the flash page writes them to the
+  board). All four go to the flash page and the release. There is no `host-tests` job: no firmware logic is compiled for the host yet.
 - `addon` (`Add-on: lint, base images`): Home Assistant's add-on linter, and `base-images.yaml` pins `build.yaml`'s base
   images by digest.
 - `image` (`Image (<arch>)`): the add-on image builds for amd64 and aarch64, and the Python tests pass inside it.
