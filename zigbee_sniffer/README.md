@@ -502,6 +502,24 @@ Actions ask first in the kit's dialog; deleting a floor needs its name typed. Se
 `localStorage` under `zbs.*`: time range, device filter and sort, Mesh options, Map
 floor/layer/opacity/toggles, Live options, chosen sniffer. Live keeps the latest 600 frames and shows 400.
 
+### The flash page
+
+`web/flash/` is a page of its own, for flashing a board over USB from Chrome or Edge (Web Serial, Espressif's
+`esptool-js`). It uses the same kit but isn't part of the add-on: browsers allow USB access only on https
+pages, so the release puts it on GitHub Pages, and the Firmware card links to it.
+
+| File | Role |
+| --- | --- |
+| `boards.ts` | The boards, and the checks before anything is written (chip, flash size, Wi-Fi settings) |
+| `device.ts` | Downloads and checks the images, writes them, restarts the board and reads its USB output |
+| `nvs.ts` | The bridge's settings as an NVS partition image, the same bytes as ESP-IDF's `nvs_partition_gen.py` |
+| `boot.ts` | What the board says after it starts: running, its Wi-Fi address, or why it can't join |
+| `md5.ts` | MD5, to compare with the one the chip reports of its flash |
+
+It reads `firmware/<board>/build.json` next to it, written by `firmware/tools/flash_bundle.py`.
+`tests/flash-device.test.ts` runs all of it against a simulated board (`tests/fake-board.ts`). `npm run build`
+builds it into `web/flash-dist/` (not committed). To run it locally: [`dev/README.md`](dev/README.md#the-flash-page).
+
 ## HTTP API
 
 All under the ingress path; `range` is `1h`, `6h`, `24h` (default) or `7d`. GET unless noted.
@@ -588,8 +606,8 @@ suffix of the version must match the running one, and the update is refused whil
 version is unknown. It needs `update_token`, one update per sniffer at a time (taken before the
 upload is read, so a double click can't start two), and is sent with `X-Update-Token` (300 s
 timeout); whatever happens, the update doesn't stay "running". The bridge verifies the image itself and rolls back
-if the new firmware doesn't confirm. Images can also be picked from
-`/share/zigbee_sniffer/firmware/*.bin` (newest 20).
+if the new firmware doesn't confirm. Images can also be picked from the ones that come with the add-on
+(`/firmware`, the radio's) and from `/share/zigbee_sniffer/firmware/*.bin` (newest 20).
 
 ## Configuration
 

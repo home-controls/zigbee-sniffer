@@ -9,7 +9,7 @@ files, keeps a history per device, and shows it all in the sidebar.
 
 | Option | Meaning |
 | --- | --- |
-| `sniffer_host` | The bridge's IP address (it prints it at boot; a DHCP reservation keeps it fixed) |
+| `sniffer_host` | The bridge's IP address (the flash page shows it; a DHCP reservation in your router keeps it fixed) |
 | `sniffer_port` | Bridge TCP port, 6638 |
 | `sniffer_name` | What to call this sniffer when there are several (Main) |
 | `more_sniffers` | Other bridges to listen through as well: `name`, `host`, optional `port` |
@@ -140,9 +140,9 @@ connecting for the first time is a `sniffer_added` event.
 ## A sniffer on USB
 
 A sniffer radio can also plug straight into the Home Assistant box, with no bridge and no
-Wi-Fi: a XIAO ESP32C5 (or ESP32C6) running the radio firmware 0.3+ built for USB
-(`sdkconfig.defaults.c5usb` in `firmware/c6-radio`). For the ESP32C5, the
-[flash page](https://home-controls.github.io/zigbee-sniffer/) has it ready. Add it under `usb_sniffers`:
+Wi-Fi: a XIAO ESP32C5, flashed on the [flash page](https://home-controls.github.io/zigbee-sniffer/). (An ESP32C6
+can do it too, with [your own build](https://github.com/home-controls/zigbee-sniffer/blob/main/firmware/README.md#a-radio-on-usb-no-bridge-radio-03).)
+Add it under `usb_sniffers`:
 
 ```yaml
 usb_sniffers:
@@ -164,6 +164,7 @@ usb_sniffers:
   cable, away from the Zigbee and Thread dongles and the box's USB 3 ports.
 - **Nothing is buffered.** The cable doesn't drop like Wi-Fi, but frames heard while the app is
   stopped (an update, a restart) are lost: the radio counts them as dropped.
+
 ## Map and coverage
 
 On the Map tab, add a floor: upload its plan (PNG, JPG or SVG) or start from a blank grid of a
@@ -209,15 +210,30 @@ over http.)
   straight to the board over USB and nowhere else. When the bridge is on your Wi-Fi, the page shows the
   `sniffer_host` and `update_token` to enter in this app's Configuration.
 - **Another Wi-Fi password later:** plug the bridge in, choose **Only new settings**, and flash.
-- **It can't connect to the board:** hold BOOT, tap RESET, let go of BOOT, and try again.
+- **It can't connect to the board:** hold BOOT, tap RESET, let go of BOOT, and try again. Check that the
+  USB cable carries data, and that nothing else is using the port.
+- **It says the board hasn't said anything yet:** the firmware is on it; tap RESET once.
+- **The bridge can't join the Wi-Fi:** the page says why. It only sees 2.4 GHz networks.
+- **Moving a bridge you built yourself to the ready-made firmware:** flash it here once. Use your current
+  update token, so nothing changes in this app's Configuration.
 
 After this first flash, updates go over Wi-Fi (or the USB sniffer's cable), from this app:
 
 ## Firmware updates
 
-Set `update_token` to the token the bridge was flashed with. On the Sniffer page choose a
-`.bin` (the app image from `idf.py build`: `c6-radio/build/zigbee_sniffer_radio.bin` or the
-bridge's), or put images in `/share/zigbee_sniffer/firmware` and press Check. The app reads the
+Set `update_token` to the token the bridge was flashed with. The new firmware, on the Sniffer page's Firmware card:
+
+- **Radio:** the images that come with this app are listed there. Press Check.
+- **Wi-Fi bridge:** download the one for your board from the
+  [release page](https://github.com/home-controls/zigbee-sniffer/releases)
+  (`zigbee_sniffer_bridge-<version>-devkitc.bin` or `-supermini.bin`) and pick it with **Choose a .bin**.
+- **Your own build:** choose its app image, or put it in `/share/zigbee_sniffer/firmware`.
+
+A bridge older than 0.4.0 keeps its Wi-Fi settings inside its firmware, so a ready-made image can't join
+your Wi-Fi: it goes back to the old firmware by itself after 3 minutes. Flash that bridge once from the
+flash page; after that, updates work from here.
+
+The app reads the
 image's project, chip and version and refuses one meant for the other board (or for the other
 bridge board) before anything is sent. Confirm, and it goes to the bridge: a bridge update
 restarts the bridge, which keeps the image once its Wi-Fi has been up 30 s; a radio update is

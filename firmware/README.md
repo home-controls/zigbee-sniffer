@@ -2,6 +2,10 @@
 
 A passive Zigbee listener to put where the network is weak. It never transmits.
 
+To get one running you only need [Wiring](#wiring-3-wires--power) and
+[Flash it from the browser](#flash-it-from-the-browser). The rest is for building the firmware yourself and
+for how it works.
+
 ```
 XIAO ESP32C6 (radio)  --UART-->  ESP32-S3 bridge (Wi-Fi)  <--TCP 6638--  HA app "Zigbee Sniffer"
 listens on your channel          buffers + serves frames                  hourly .pcap + sidebar page
@@ -19,6 +23,7 @@ Bridge boards (one build profile each, `s3-bridge/sdkconfig.board.<board>`):
 | `protocol/` | Shared framing (`sniffer_proto.h`), mirrored in the app's `proto.py` |
 | `c6-radio/` | Promiscuous 802.15.4 receive → frames with RSSI/LQI/timestamp over UART (to the bridge) or USB (straight into HA, radio 0.3+) |
 | `s3-bridge/` | UART → TCP server for HA (HA connects to it, like it does to ESPHome devices) |
+| `tools/` | `update.py`: updates over Wi-Fi from a PC; `flash_bundle.py`: a build's images for the flash page |
 | HA app | `zigbee_sniffer/` at this repository's root; the repository is its add-on store |
 
 ## Wiring (3 wires + power)
@@ -68,9 +73,10 @@ ESP-IDF v5.5.6: load its environment first (`export.ps1` on Windows, `. ./export
 your ESP-IDF install).
 
 **S3 bridge**: a build with a Wi-Fi name in it uses its own settings, and (0.4.0+) stores them on the
-board once its Wi-Fi works, so it can take ready-made images later. Copy `s3-bridge/sdkconfig.secrets.example` to `s3-bridge/sdkconfig.secrets`
-(git-ignored), fill in the Wi-Fi name and password and an update token (any long random
-string), then:
+board once its Wi-Fi works, so it can take ready-made images later. Built without one, it uses the
+settings on the board (from the flash page). Copy `s3-bridge/sdkconfig.secrets.example` to
+`s3-bridge/sdkconfig.secrets` (git-ignored), fill in the Wi-Fi name and password and an update token (any
+long random string), then:
 
 ```powershell
 cd firmware/s3-bridge
@@ -135,13 +141,18 @@ python tools/update.py radio  --host 192.168.1.61   # the C6, relayed by the bri
 python tools/update.py bridge --host 192.168.1.61   # the S3 itself
 ```
 
-(`python` is the ESP-IDF one after `export.ps1` / `export.sh`. The script
-takes the token from `s3-bridge/sdkconfig.secrets`, and an image path as an optional argument.)
+(`python` is the ESP-IDF one after `export.ps1` / `export.sh`. The token comes from
+`SNIFFER_UPDATE_TOKEN`, else `s3-bridge/sdkconfig.secrets`. An image path is an optional argument, such as
+one from the release page.)
+
+A ready-made bridge image doesn't work over Wi-Fi on a bridge older than 0.4.0: the board has no settings
+stored yet, so the image never gets on the Wi-Fi and rolls back after 3 minutes. Flash it once over USB, or
+send your own 0.4.0 build first.
 
 How it works:
 
 - The bridge serves HTTP on port 80: `GET /` (status JSON), `POST /update/bridge`,
-  `POST /update/radio`. Both updates need the `X-Update-Token` header to match
+  `POST /update/radio`. Both updates need the `X-Update-Token` header to match the
   bridge's token (from the flash page, or `CONFIG_BRIDGE_UPDATE_TOKEN`); with none, updates are off.
 - Each endpoint checks the image's chip and project name first, so a file for the other board,
   or another project built for the same C6, is refused before anything is written.

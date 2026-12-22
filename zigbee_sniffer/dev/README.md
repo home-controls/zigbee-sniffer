@@ -104,6 +104,23 @@ Notes:
 - To start over, stop both programs and delete the root folder.
 - The fake bridges always use ports 6638/6639 (frames) and 8080/8081 (status). Stop anything else on those ports first.
 
+## The flash page
+
+The page that flashes boards over USB (`../web/flash`) runs without the app:
+
+```powershell
+# from the repository root: put your own builds next to the page, one line per board
+python firmware/tools/flash_bundle.py firmware/c6-radio/build c6 zigbee_sniffer/web/flash/public/firmware
+cd zigbee_sniffer/web
+npm ci
+npm run dev:flash   # http://localhost:5177
+```
+
+- The board ids are `c6`, `c5usb`, `supermini` and `devkitc`. A board without files shows "not available".
+- Browsers allow USB access on `localhost` without https, so this flashes real boards.
+- A bridge built with `sdkconfig.secrets` is refused: the page's files get published.
+- Without a board, `npm test` runs the flashing code against a simulated one.
+
 ## Tests
 
 The unit tests in `../tests` don't need tshark, MQTT or a network:
