@@ -43,12 +43,32 @@ alternative: move the wires and set `CONFIG_BRIDGE_UART_TX_GPIO=17` / `CONFIG_BR
 Its factory firmware doesn't reset into flashing mode by itself: for the first flash, hold BOOT,
 tap RST, release BOOT. After the flash, if it doesn't start, tap RST.
 
-## Build and flash
+## Flash it from the browser
+
+The [flash page](https://home-controls.github.io/zigbee-sniffer/) flashes the release's firmware in Chrome or Edge,
+over USB, with nothing to install: both radios and both bridge boards. For a bridge it also writes the
+Wi-Fi name, password and update token, and shows the address the bridge gets. Flash one board at a time
+if their 5V pins are joined. If it can't connect: hold BOOT, tap RST, release BOOT, try again.
+
+How it works: the page is `zigbee_sniffer/web/flash/`, on Espressif's
+[esptool-js](https://github.com/espressif/esptool-js). The release puts it on GitHub Pages with each
+board's images and a `build.json` (`tools/flash_bundle.py`). The bridge's settings are an NVS partition
+image made in the browser (namespace `bridge`: `ssid`, `password`, `token`), so the password goes
+nowhere but the board. To try the page with your own build (built without `sdkconfig.secrets`):
+
+```powershell
+python firmware/tools/flash_bundle.py firmware/c6-radio/build c6 zigbee_sniffer/web/flash/public/firmware
+cd zigbee_sniffer/web
+npm run dev:flash   # http://localhost:5177
+```
+
+## Build and flash it yourself
 
 ESP-IDF v5.5.6: load its environment first (`export.ps1` on Windows, `. ./export.sh` elsewhere, from
 your ESP-IDF install).
 
-**S3 bridge**: copy `s3-bridge/sdkconfig.secrets.example` to `s3-bridge/sdkconfig.secrets`
+**S3 bridge**: a build with a Wi-Fi name in it uses its own settings, and (0.4.0+) stores them on the
+board once its Wi-Fi works, so it can take ready-made images later. Copy `s3-bridge/sdkconfig.secrets.example` to `s3-bridge/sdkconfig.secrets`
 (git-ignored), fill in the Wi-Fi name and password and an update token (any long random
 string), then:
 
@@ -122,7 +142,7 @@ How it works:
 
 - The bridge serves HTTP on port 80: `GET /` (status JSON), `POST /update/bridge`,
   `POST /update/radio`. Both updates need the `X-Update-Token` header to match
-  `CONFIG_BRIDGE_UPDATE_TOKEN`; with no token set, updates are off.
+  bridge's token (from the flash page, or `CONFIG_BRIDGE_UPDATE_TOKEN`); with none, updates are off.
 - Each endpoint checks the image's chip and project name first, so a file for the other board,
   or another project built for the same C6, is refused before anything is written.
 - **Bridge**: written to its spare app slot (`ota_0`/`ota_1`), then it restarts on trial. It

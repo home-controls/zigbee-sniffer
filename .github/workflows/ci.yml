@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Install (lockfile only, no install scripts)
@@ -107,12 +107,13 @@ jobs:
       matrix:
         include:
           # the radio images come with the add-on (the release puts them in its image) and the release
-          - { name: radio ESP32-C6, dir: c6-radio, build: build, bundle: c6, args: "" }
-          - { name: radio ESP32-C5 USB, dir: c6-radio, build: build-c5usb, bundle: c5usb,
+          - { name: radio ESP32-C6, dir: c6-radio, build: build, board: c6, args: "" }
+          - { name: radio ESP32-C5 USB, dir: c6-radio, build: build-c5usb, board: c5usb,
               args: "-B build-c5usb -D SDKCONFIG=sdkconfig.c5usb -D SDKCONFIG_DEFAULTS=sdkconfig.defaults.c5usb set-target esp32c5" }
-          # the Wi-Fi bridge is only compiled: its Wi-Fi name and password go into each user's own build
-          - { name: bridge Super Mini, dir: s3-bridge, build: build, bundle: "", args: "" }
-          - { name: bridge DevKitC-1, dir: s3-bridge, build: build-devkitc, bundle: "",
+          # the Wi-Fi bridge has no Wi-Fi settings in it: the flash page writes them to the board. Its images go to the
+          # flash page and the release, not into the add-on
+          - { name: bridge Super Mini, dir: s3-bridge, build: build, board: supermini, args: "" }
+          - { name: bridge DevKitC-1, dir: s3-bridge, build: build-devkitc, board: devkitc,
               args: "-B build-devkitc -D SNIFFER_BOARD=devkitc -D SDKCONFIG=sdkconfig.devkitc" }
     defaults:
       run:
@@ -129,20 +130,27 @@ jobs:
           . "$IDF_PATH/export.sh" > /dev/null
           # shellcheck disable=SC2086 # ARGS is several words on purpose
           idf.py $ARGS build
-      - name: Name the radio image by its version and board
-        if: matrix.bundle != ''
+      - name: Name the app image by its version and board, and collect all of them for the flash page
         env:
           BUILD: ${{ matrix.build }}
-          BUNDLE: ${{ matrix.bundle }}
+          BOARD: ${{ matrix.board }}
         run: |
           ver=$(sed -n 's/^set(PROJECT_VER "\(.*\)")$/\1/p' CMakeLists.txt)
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp "$BUILD/zigbee_sniffer_radio.bin" "$GITHUB_WORKSPACE/out/zigbee_sniffer_radio-$ver-$BUNDLE.bin"
-      - if: matrix.bundle != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          for bin in "$BUILD"/zigbee_sniffer_*.bin; do
+            cp "$bin" "$GITHUB_WORKSPACE/out/$(basename "$bin" .bin)-$ver-$BOARD.bin"
+          done
+          python3 ../tools/flash_bundle.py "$BUILD" "$BOARD" "$GITHUB_WORKSPACE/flash"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: radio-${{ matrix.bundle }}
+          name: ${{ matrix.dir == 'c6-radio' && 'radio' || 'bridge' }}-${{ matrix.board }}
           path: out/*.bin
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-${{ matrix.board }}
+          path: flash
           if-no-files-found: error
           retention-days: 7
 
@@ -156,7 +164,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Home Assistant add-on lint
-        uses: frenck/action-addon-linter@d51677290aef26cdfc835271dd3c7343ce502809 # v2.21.2
+        uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
           path: ./zigbee_sniffer
       - name: base-images.yaml pins build.yaml's base images (same tag, plus a digest)

@@ -9,13 +9,15 @@ import * as f from "../fmt";
 import {confirmIt} from "../kit/dialog";
 import {Icon} from "../kit/icons";
 import {toast} from "../kit/toast";
-import {Card, Chip, copyText, KV, Seg} from "../kit/ui";
+import {Card, Chip, copyText, Ext, KV, Seg} from "../kit/ui";
 import {bucketSecs, seriesMap} from "../logic";
 import {usePoll} from "../poll";
 import {pref, range, status} from "../store";
 import {TimeChart} from "../timechart";
 
 const Hint = ({children}: {children: preact.ComponentChildren}) => <span class="muted small hint">{children}</span>;
+// The browser flash page (web/flash). A page of its own: browsers allow USB access only over https.
+const FLASH_PAGE = "https://home-controls.github.io/zigbee-sniffer/";
 const FW_STATE: Record<string, string> = {running: "running", trial: "on trial", confirmed: "confirmed", rolled_back: "rolled back"};
 const CLIENT_WORD: Record<string, string> = {buffered: "the app takes the backlog", live: "an older app, live frames only", none: "no app connected"};
 const FwBadge = ({state}: {state?: string}) =>
@@ -497,15 +499,22 @@ function Firmware({d, refresh}: {d: any; refresh: () => void}) {
                 {usbF ? (
                     "Updates go over the USB cable (no token needed). Pick a radio image below; it is checked before anything is sent."
                 ) : F.updates_enabled === false ? (
-                    "The bridge was built without an update token, so it refuses updates over Wi-Fi."
+                    "This bridge has no update token, so it refuses updates over Wi-Fi. The flash page can give it one."
                 ) : F.token_set ? (
                     "Pick an image below; it is checked before anything is sent."
                 ) : (
                     <>
-                        Set <b>update_token</b> in this app's Configuration (the bridge's CONFIG_BRIDGE_UPDATE_TOKEN) to update from here.
+                        Set <b>update_token</b> in this app's Configuration (the token you flashed the bridge with) to update from here.
                     </>
                 )}
                 {b.last_update && b.last_update !== "none since boot" ? ` Bridge's last update: ${b.last_update}.` : ""}
+            </p>
+            <p class="muted small">
+                A new or blank board, or new Wi-Fi settings for a bridge: plug it into your computer and use the{" "}
+                <Ext href={FLASH_PAGE} newTab>
+                    flash page
+                </Ext>{" "}
+                in Chrome or Edge.
             </p>
             {F.updates_enabled !== false && (
                 <div class="fw-tool">

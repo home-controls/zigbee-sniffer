@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0
+
+- **Flash a new board from your browser**: the [flash page](https://home-controls.github.io/zigbee-sniffer/) puts the
+  firmware on a radio or a Wi-Fi bridge plugged into your computer, in Chrome or Edge, with nothing to
+  install. It checks that it is the right board first, checks what it wrote, and shows the board start.
+  The Sniffer page's Firmware card links to it.
+- **Ready-made Wi-Fi bridge firmware** (bridge 0.4.0): the Wi-Fi name, password and update token are no
+  longer built in. The flash page writes them to the board over USB, and shows the bridge's address once
+  it is on your Wi-Fi. New Wi-Fi password? Write only the new settings, the same way.
+- A bridge you built yourself keeps working as it did. Bridge 0.4.0 built with your own settings also
+  stores them on the board, so it can take ready-made images over Wi-Fi from then on. Going straight from
+  an older bridge to a ready-made image over Wi-Fi doesn't work: it has no settings yet, so it goes back
+  to the old firmware by itself after 3 minutes.
+- Newer libraries, for security fixes: aiohttp 3.14.5, PyYAML 6.0.5, paho-mqtt 2.2.0.
+
 ## 0.7.3
 
 - **On Home Controls UI 2.2.0**, the shared kit that was the Zigbee UI kit (now

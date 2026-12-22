@@ -1,25 +1,28 @@
 {
   "name": "zigbee-sniffer-web",
   "private": true,
-  "version": "0.7.3",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:flash": "vite --config vite.flash.config.ts",
     "lint": "biome ci ../..",
     "format": "biome check --write ../..",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/run.mjs --test --test-force-exit \"tests/*.test.ts\"",
-    "build": "node src/kit/check.mjs && vite build",
+    "build": "node src/kit/check.mjs && vite build && vite build --config vite.flash.config.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "@preact/signals": "2.11.4",
-    "preact": "10.29.8"
+    "@preact/signals": "2.12.0",
+    "esptool-js": "0.7.1",
+    "preact": "11.3.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@preact/preset-vite": "2.10.6",
-    "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "@types/w3c-web-serial": "1.0.9",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
   }
 }

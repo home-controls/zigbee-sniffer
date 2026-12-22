@@ -115,7 +115,7 @@ followed by live frames. The decoder resynchronises on the sync bytes after a ba
 
 The bridge's HTTP server (port 80) serves `GET /` (status JSON: versions, firmware trial state,
 Wi-Fi, buffer, counters) and `POST /update/radio` / `POST /update/bridge` with the image as the
-body and `X-Update-Token` (the bridge's `CONFIG_BRIDGE_UPDATE_TOKEN`, the add-on's
+body and `X-Update-Token` (the token the bridge was flashed with, the add-on's
 `update_token`).
 
 ### Frame times

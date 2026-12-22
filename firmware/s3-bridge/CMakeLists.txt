@@ -22,7 +22,7 @@ set(COMPONENTS main)
 # Firmware version: in the image (the update endpoint shows it) and in the HELLO to HA. Boards
 # other than the Super Mini carry their name ("0.3.2+devkitc"); an update for another board is
 # refused.
-set(PROJECT_VER "0.3.6")
+set(PROJECT_VER "0.4.0")
 if(NOT SNIFFER_BOARD STREQUAL "supermini")
     string(APPEND PROJECT_VER "+${SNIFFER_BOARD}")
 endif()

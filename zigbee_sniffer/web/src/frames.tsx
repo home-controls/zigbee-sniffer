@@ -217,7 +217,7 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, sum
 
 export function FrameDrawer() {
     const ref = frameRef.value;
-    const box = useRef<HTMLElement>(null);
+    const box = useRef<HTMLDivElement>(null);
     const [data, setData] = useState<any | null>(null);
     const [err, setErr] = useState<string | null>(null);
     const [expanded, setExpanded] = useState<boolean | null>(null);
@@ -270,7 +270,7 @@ export function FrameDrawer() {
     return (
         <>
             <button type="button" class="drawer-bg" tabIndex={-1} aria-label="Close" onClick={closeFrame} />
-            <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="fr-title" ref={box} onKeyDown={trap}>
+            <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="fr-title" ref={box} onKeyDown={trap}>
                 <header>
                     <h2 id="fr-title">Frame</h2>
                     {data && (
@@ -332,7 +332,7 @@ export function FrameDrawer() {
                         </>
                     )}
                 </div>
-            </aside>
+            </div>
         </>
     );
 }

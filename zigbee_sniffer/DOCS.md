@@ -18,7 +18,7 @@ files, keeps a history per device, and shows it all in the sidebar.
 | `retention_days` | Delete captures and history older than this |
 | `max_storage_mb` | Also delete the oldest captures past this total |
 | `decode` | Decrypt frames with tshark: summaries, full frame decode, events and mesh links |
-| `update_token` | The bridge's `CONFIG_BRIDGE_UPDATE_TOKEN` (in `s3-bridge/sdkconfig.secrets`): lets the Sniffer page update firmware |
+| `update_token` | The update token the bridge was flashed with (the flash page shows it; in your own build, `CONFIG_BRIDGE_UPDATE_TOKEN`): lets the Sniffer page update firmware. The same one for every bridge |
 | `publish_to_ha` | Sensors over MQTT and `zigbee_sniffer_event` events in Home Assistant |
 | `device_sensors` | A "Zigbee health" sensor on each Zigbee2MQTT device |
 | `zigbee_studio` | Let the Zigbee Studio add-on show the Sniffer's findings, charts, live frames and maps, and set up the floor maps (floors, plans, where devices are), with a key kept in `/share/zigbee_sniffer`. Nothing else: the channel, firmware and sniffers stay on this page. Off: only this page gets answers |
@@ -141,7 +141,8 @@ connecting for the first time is a `sniffer_added` event.
 
 A sniffer radio can also plug straight into the Home Assistant box, with no bridge and no
 Wi-Fi: a XIAO ESP32C5 (or ESP32C6) running the radio firmware 0.3+ built for USB
-(`sdkconfig.defaults.c5usb` in `firmware/c6-radio`). Add it under `usb_sniffers`:
+(`sdkconfig.defaults.c5usb` in `firmware/c6-radio`). For the ESP32C5, the
+[flash page](https://home-controls.github.io/zigbee-sniffer/) has it ready. Add it under `usb_sniffers`:
 
 ```yaml
 usb_sniffers:
@@ -197,9 +198,24 @@ The coverage layers:
 Mesh links between placed routers (coloured by link cost), end devices and names can be
 toggled on top. Hover anything for its details; click a device to open its page.
 
+## Flashing a new board
+
+Open the [flash page](https://home-controls.github.io/zigbee-sniffer/) in Chrome or Edge on a computer, plug the
+board into that computer, pick it on the page and press **Choose the port and flash**. (It is a page
+of its own because browsers allow USB access only on https pages, and Home Assistant is usually opened
+over http.)
+
+- For a **Wi-Fi bridge**, enter your 2.4 GHz Wi-Fi's name and password first. They go from the page
+  straight to the board over USB and nowhere else. When the bridge is on your Wi-Fi, the page shows the
+  `sniffer_host` and `update_token` to enter in this app's Configuration.
+- **Another Wi-Fi password later:** plug the bridge in, choose **Only new settings**, and flash.
+- **It can't connect to the board:** hold BOOT, tap RESET, let go of BOOT, and try again.
+
+After this first flash, updates go over Wi-Fi (or the USB sniffer's cable), from this app:
+
 ## Firmware updates
 
-Set `update_token` to the bridge's `CONFIG_BRIDGE_UPDATE_TOKEN`. On the Sniffer page choose a
+Set `update_token` to the token the bridge was flashed with. On the Sniffer page choose a
 `.bin` (the app image from `idf.py build`: `c6-radio/build/zigbee_sniffer_radio.bin` or the
 bridge's), or put images in `/share/zigbee_sniffer/firmware` and press Check. The app reads the
 image's project, chip and version and refuses one meant for the other board (or for the other
