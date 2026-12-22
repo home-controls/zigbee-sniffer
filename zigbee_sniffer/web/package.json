@@ -16,13 +16,13 @@
   "dependencies": {
     "@preact/signals": "2.12.0",
     "esptool-js": "0.7.1",
-    "preact": "10.29.8"
+    "preact": "11.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@preact/preset-vite": "2.10.6",
     "@types/w3c-web-serial": "1.0.9",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "8.4.1"
   }
 }

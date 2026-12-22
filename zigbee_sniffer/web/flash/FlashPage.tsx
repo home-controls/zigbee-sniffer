@@ -145,7 +145,7 @@ export function FlashPage() {
                                 </Field>
                                 <Field label="Wi-Fi password">
                                     <input
-                                        type={showPassword ? "text" : "password"}
+                                        {...(showPassword ? {type: "text" as const} : {type: "password" as const})}
                                         value={settings.password}
                                         onInput={set("password")}
                                         disabled={busy}
