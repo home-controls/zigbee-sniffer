@@ -40,12 +40,15 @@ It only listens. It never transmits, so it can't disturb your network.
     bridge), powered from any USB charger, or
   - **On USB:** a Seeed **XIAO ESP32C5** plugged straight into your Home Assistant machine
 
-More sniffers in different rooms hear more of your home. The firmware for both is in
-[`firmware/`](firmware/), with wiring and flashing steps.
+More sniffers in different rooms hear more of your home. You flash them
+[from your browser](https://home-controls.github.io/zigbee-sniffer/); the wiring is in
+[`firmware/README.md`](firmware/README.md).
 
 ## Install
 
-1. **Build a sniffer** and flash it: see [`firmware/README.md`](firmware/README.md).
+1. **Flash a sniffer:** plug the board into your computer and open the
+   [flash page](https://home-controls.github.io/zigbee-sniffer/) in Chrome or Edge. For a Wi-Fi sniffer, flash both
+   boards one at a time, then [wire them](firmware/README.md#wiring-3-wires--power).
 2. **Add the add-on:** click the **Add repository** button at the top of this page (or add
    `https://github.com/home-controls/zigbee-sniffer` under *Settings → Add-ons → Add-on store → ⋮ →
    Repositories*), then install **Zigbee Sniffer**.
@@ -92,7 +95,8 @@ Every release is built by GitHub Actions from a tagged commit in this repository
 radio firmware is built, then the add-on image (with that firmware inside) is built for each
 architecture and published to GitHub's container registry. The image and the firmware files each come
 with a signed record of how and from which commit they were built. Home Assistant only offers the
-update once its images exist. The release page has the radio firmware with a `SHA256SUMS` file. To check
+update once its images exist. The release page has the firmware with a `SHA256SUMS` file, and the flash
+page gets the same build. To check
 a download yourself, with the [GitHub CLI](https://cli.github.com/):
 
 ```

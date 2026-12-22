@@ -38,7 +38,7 @@ configuration:
   update_token:
     name: Firmware update token
     description: >-
-      The bridge's CONFIG_BRIDGE_UPDATE_TOKEN (in s3-bridge/sdkconfig.secrets). With it, the Sniffer
+      The update token the bridge was flashed with (the flash page shows it). With it, the Sniffer
       page can update the radio and bridge firmware over Wi-Fi. Empty: updates from here are off.
   publish_to_ha:
     name: Publish to Home Assistant

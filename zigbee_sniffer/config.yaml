@@ -1,5 +1,5 @@
 name: Zigbee Sniffer
-version: "0.7.3"
+version: "1.0.0"
 slug: zigbee_sniffer
 description: >-
   Zigbee troubleshooting from one or more ESP32 sniffers (on Wi-Fi bridges or plugged in over USB): device history (signal, retries,

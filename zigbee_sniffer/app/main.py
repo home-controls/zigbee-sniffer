@@ -65,11 +65,11 @@ CHANNEL = int(OPTIONS.get("channel", 25))
 RETENTION_DAYS = int(OPTIONS.get("retention_days", 7))
 MAX_STORAGE_MB = int(OPTIONS.get("max_storage_mb", 2000))
 USE_TSHARK = bool(OPTIONS.get("decode", True))
-UPDATE_TOKEN = (OPTIONS.get("update_token") or "").strip()  # the bridges' CONFIG_BRIDGE_UPDATE_TOKEN
+UPDATE_TOKEN = (OPTIONS.get("update_token") or "").strip()  # the token the bridges were flashed with
 PUBLISH_HA = bool(OPTIONS.get("publish_to_ha", True))
 DEVICE_SENSORS = bool(OPTIONS.get("device_sensors", True))
 ZIGBEE_STUDIO = bool(OPTIONS.get("zigbee_studio", True))  # Zigbee Studio may read and set up maps (studio.py)
-VERSION = "0.7.3"  # keep in step with config.yaml (tests/test_delivery_review.py checks)
+VERSION = "1.0.0"  # keep in step with config.yaml (tests/test_delivery_review.py checks)
 WEB_PORT = int(os.environ.get("SNIFFER_WEB_PORT", 8099))
 BIND = os.environ.get("SNIFFER_BIND", "0.0.0.0")
 LIVE_PORT = int(os.environ.get("SNIFFER_LIVE_PORT", 17760))  # the live Wireshark stream
@@ -1266,9 +1266,9 @@ def sniffer_findings(sn: Sniffer, totals: dict, events: list[dict], crc_minutes:
     if usb:
         pass  # updates go over the cable: no token, no Wi-Fi
     elif b and b.get("updates") is False:
-        f("info", "Firmware updates over Wi-Fi are off on this bridge (it was built without an update token)")
+        f("info", "Firmware updates over Wi-Fi are off on this bridge (it has no update token; the flash page can give it one)")
     elif not UPDATE_TOKEN:
-        f("info", "To update firmware from here, set update_token in this app's Configuration (the bridge's CONFIG_BRIDGE_UPDATE_TOKEN)")
+        f("info", "To update firmware from here, set update_token in this app's Configuration (the token the bridge was flashed with)")
     if S.channel != CHANNEL:
         f("info", f"Listening on channel {S.channel}, not the configured {CHANNEL} (changed on this page)")
     if PUBLISH_HA and HA.error:
@@ -1456,7 +1456,7 @@ async def api_firmware_flash(request: web.Request) -> web.Response:
     if sn.kind == "usb" and target != "radio":
         raise web.HTTPBadRequest(text="A USB sniffer has no bridge: only radio images go to it")
     if sn.kind != "usb" and not UPDATE_TOKEN:
-        raise web.HTTPConflict(text="Set update_token in this app's Configuration first (the bridge's CONFIG_BRIDGE_UPDATE_TOKEN)")
+        raise web.HTTPConflict(text="Set update_token in this app's Configuration first (the token the bridge was flashed with)")
     if sn.web.updating:
         raise web.HTTPConflict(text=f"An update of the {sn.web.updating['target']} is already running")
     # taken before the image is even read, so a second click can't start a second upload meanwhile
