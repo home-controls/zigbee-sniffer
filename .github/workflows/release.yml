@@ -8,12 +8,17 @@
 #      signed provenance (gh attestation verify <file> --repo <this repo>)
 #   5. puts the browser flash page, with this release's firmware, on GitHub Pages. That needs, once: Settings, Pages,
 #      Source "GitHub Actions"; and Settings, Environments, github-pages: allow v* tags
+# A tag v<next version>-rcN on a commit of main is a release candidate, published as a GitHub pre-release. The next
+# version is the one on top of the changelog; the files keep stating the released one until its release.
+# Home Assistant offers what a branch states, so main's users see nothing of it: a candidate goes to the branch
+# prerelease, with the version set to its own, for people who added the repository with "#prerelease". A release goes
+# there too.
 # Run by hand (Actions, Release, Run workflow) it is a dry run: it builds everything and publishes nothing.
 name: Release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-rc[0-9]+"]
   workflow_dispatch:
 
 permissions: {}
@@ -36,6 +41,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       image: ${{ steps.v.outputs.image }}
       publish: ${{ steps.v.outputs.publish }}
+      candidate: ${{ steps.v.outputs.candidate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,9 +49,16 @@ jobs:
           fetch-depth: 0
       - id: v
         run: |
+          candidate=false
+          case "$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in tag:*-rc*) candidate=true ;; esac
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             version=$(python3 tools/release_info.py --tag "$GITHUB_REF_NAME")
-            if ! git merge-base --is-ancestor origin/main HEAD; then
+            if [ "$candidate" = true ]; then
+              if ! git merge-base --is-ancestor HEAD origin/main; then
+                echo "::error::$GITHUB_REF_NAME isn't on main: tag a commit that was merged"
+                exit 1
+              fi
+            elif ! git merge-base --is-ancestor origin/main HEAD; then
               echo "::error::$GITHUB_REF_NAME doesn't follow main, so main can't move to it: tag a commit on top of main"
               exit 1
             fi
@@ -60,6 +73,7 @@ jobs:
             echo "version=$version"
             echo "image=$image"
             echo "publish=$publish"
+            echo "candidate=$candidate"
           } >> "$GITHUB_OUTPUT"
           echo "$TITLE $version ($([ "$publish" = true ] && echo release || echo dry run))" >> "$GITHUB_STEP_SUMMARY"
 
@@ -103,6 +117,9 @@ jobs:
           pattern: radio-*
           merge-multiple: true
           path: ${{ env.ADDON }}/firmware
+      - name: The candidate's own version, into the image
+        if: needs.info.outputs.candidate == 'true'
+        run: python3 tools/release_info.py --stamp "$VERSION"
       - id: x
         run: |
           echo "from=$(sed -n "s/^  $ARCH: *//p" "$ADDON/base-images.yaml")" >> "$GITHUB_OUTPUT"
@@ -125,7 +142,7 @@ jobs:
           build-args: BUILD_FROM=${{ steps.x.outputs.from }}
           tags: |
             ${{ steps.x.outputs.name }}:${{ needs.info.outputs.version }}
-            ${{ steps.x.outputs.name }}:latest
+            ${{ needs.info.outputs.candidate != 'true' && format('{0}:latest', steps.x.outputs.name) || '' }}
           labels: |
             io.hass.name=${{ env.TITLE }}
             io.hass.version=${{ needs.info.outputs.version }}
@@ -196,6 +213,7 @@ jobs:
         with:
           subject-path: dist/*.bin
       - name: Move main to the release (Home Assistant sees it now)
+        if: needs.info.outputs.candidate != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -207,7 +225,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/release_info.py --tag "$GITHUB_REF_NAME" --notes "$RUNNER_TEMP/notes.md" >/dev/null
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE $VERSION" --notes-file "$RUNNER_TEMP/notes.md" dist/*
+          case "$VERSION" in
+            *-rc*) kind=(--prerelease --latest=false); title="$TITLE $VERSION (release candidate)" ;;
+            *) kind=(--latest); title="$TITLE $VERSION" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" "${kind[@]}" --notes-file "$RUNNER_TEMP/notes.md" dist/*
+      - name: Home Assistant's pre-release channel (branch prerelease)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release_info.py --stamp "$VERSION"
+          sed -i -E 's/^name: (.+)$/name: \1 (pre-releases)/' "$ADDON/config.yaml" repository.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "Pre-release channel: $TITLE $VERSION"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q --force origin "HEAD:refs/heads/prerelease"
 
   # built on every run, the dry run too; put online only by a release
   flash-page:
@@ -245,7 +279,7 @@ jobs:
   pages:
     name: Flash page online
     needs: [info, publish, flash-page]
-    if: needs.info.outputs.publish == 'true'
+    if: needs.info.outputs.publish == 'true' && needs.info.outputs.candidate != 'true'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages

@@ -40,20 +40,24 @@ It only listens. It never transmits, so it can't disturb your network.
     bridge), powered from any USB charger, or
   - **On USB:** a Seeed **XIAO ESP32C5** plugged straight into your Home Assistant machine
 
-More sniffers in different rooms hear more of your home. You flash them
-[from your browser](https://home-controls.github.io/zigbee-sniffer/); the wiring is in
-[`firmware/README.md`](firmware/README.md).
+More sniffers in different rooms hear more of your home. To put the firmware on them you need a computer
+with Chrome or Edge and a USB cable that carries data (some only charge).
 
 ## Install
 
-1. **Flash a sniffer:** plug the board into your computer and open the
-   [flash page](https://home-controls.github.io/zigbee-sniffer/) in Chrome or Edge. For a Wi-Fi sniffer, flash both
-   boards one at a time, then [wire them](firmware/README.md#wiring-3-wires--power).
+1. **Flash your sniffer from the browser:** plug the board into your computer, open the
+   **[flash page](https://home-controls.github.io/zigbee-sniffer/)** in Chrome or Edge, and pick your board. A Wi-Fi
+   sniffer is two boards: flash them one at a time, then
+   [wire them together](firmware/README.md#wiring-3-wires--power). When the bridge is on your Wi-Fi, the
+   page shows the two values you need in step 3.
 2. **Add the add-on:** click the **Add repository** button at the top of this page (or add
    `https://github.com/home-controls/zigbee-sniffer` under *Settings → Add-ons → Add-on store → ⋮ →
    Repositories*), then install **Zigbee Sniffer**.
-3. **Tell it where your sniffer is:** on the add-on's **Configuration** tab, enter your Wi-Fi
-   sniffer's IP address (or add your USB sniffer), set your Zigbee channel, and start it.
+3. **Tell it where your sniffer is:** on the add-on's **Configuration** tab, enter your Wi-Fi sniffer's
+   `sniffer_host` and `update_token` from the flash page (or add your USB sniffer under
+   `usb_sniffers`), set your Zigbee channel, and start it.
+
+![The flash page: pick the board, enter its Wi-Fi settings, flash it](docs/screenshots/flash.png)
 
 Findings start right away. Give it about 12 hours to learn each device's normal signal, so it can
 also tell you when one gets weaker than usual.
@@ -64,6 +68,12 @@ also tell you when one gets weaker than usual.
 
 **Does it need my network key?** It reads the key from Zigbee2MQTT on your own machine so it can
 decode messages. The key never leaves your Home Assistant.
+
+**Is my Wi-Fi password safe on the flash page?** It goes from the page straight to the board over USB. It
+isn't sent anywhere else or saved.
+
+**How do I update a sniffer later?** From the add-on's Sniffer page, over Wi-Fi or the USB cable, without
+unplugging anything. See [Firmware updates](zigbee_sniffer/DOCS.md#firmware-updates).
 
 **How many sniffers do I need?** One is enough to start. Each one only hears its corner of the home,
 so add more where devices give you trouble.
@@ -91,16 +101,22 @@ checked, and what CI runs: [`docs/CODE_STYLE.md`](docs/CODE_STYLE.md).
 
 ## How releases are made
 
+Changes go out as release candidates first (`1.1.0-rc1`), on any day, and then as a release. To try the candidates in
+Home Assistant, add `https://github.com/home-controls/zigbee-sniffer#prerelease` as a repository: the add-on
+shows as **Zigbee Sniffer (pre-releases)**. Home Assistant treats it as a different add-on with its own data, so stop the
+normal one while you try it.
+
 Every release is built by GitHub Actions from a tagged commit in this repository: the tests run, the
-radio firmware is built, then the add-on image (with that firmware inside) is built for each
-architecture and published to GitHub's container registry. The image and the firmware files each come
-with a signed record of how and from which commit they were built. Home Assistant only offers the
-update once its images exist. The release page has the firmware with a `SHA256SUMS` file, and the flash
-page gets the same build. To check
-a download yourself, with the [GitHub CLI](https://cli.github.com/):
+firmware for every board is built, then the add-on image (with the radio firmware inside) is built for
+each architecture and published to GitHub's container registry. The image and the firmware files each
+come with a signed record of how and from which commit they were built. The
+[release page](https://github.com/home-controls/zigbee-sniffer/releases) has the firmware with a
+`SHA256SUMS` file, and the flash page is published with the same build. To check a download yourself, with
+the [GitHub CLI](https://cli.github.com/):
 
 ```
 gh attestation verify zigbee_sniffer_radio-<version>-c6.bin --repo home-controls/zigbee-sniffer
+gh attestation verify zigbee_sniffer_bridge-<version>-devkitc.bin --repo home-controls/zigbee-sniffer
 gh attestation verify oci://ghcr.io/home-controls/amd64-zigbee-sniffer:<version> --repo home-controls/zigbee-sniffer
 ```
 
